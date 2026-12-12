@@ -22,6 +22,14 @@ import {
 } from './ui.js'
 const edit = (action, id) => btn(action, icon('Pencil', 16) + ' Uredi', 'btn subtle', id)
 const create = (action, label, id) => btn(action, icon('Plus', 17) + ' ' + label, 'btn primary', id)
+const nicknameField = (name = '') =>
+  input(
+    'Nadimak za prijavu',
+    'nickname',
+    name,
+    'text',
+    'required minlength="3" maxlength="32" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Npr. marko7"',
+  ) + '<small class="nick-help">Vide ga samo zaposlenik i uprava. Od 3 do 32 znaka.</small>'
 const managers = (db) => choices(db.people.filter((p) => p.role !== 'worker'))
 const selectItem = (label, action, list, selected) =>
   list.length < 2
@@ -39,7 +47,7 @@ export function vehicles(db, ui) {
   const tag = due ? 'Servis je dospio' : soon ? 'Uskoro' : 'Planirano'
   const service = `<div class="inset"><div class="service ${due || soon ? 'warn' : ''}">${icon('Wrench', 22)}<div><strong>${fmt(v.service)}</strong><small>${v.nextKm.toLocaleString('hr-HR')} km</small></div><b>${tag}</b></div>
     ${detail('Kilometraža', v.km.toLocaleString('hr-HR') + ' km')}${detail('Registracija vrijedi do', fmt(v.registration))}
-    ${detail('Godište', v.year)}${detail('Zaduženje', person(db, v.driver).name)}</div>`
+    ${detail('Godište', v.year)}${detail('Zaduženje', person(db, v.driver)?.name || 'Nije dodijeljeno')}</div>`
   const reports = faults
     .map(
       (
@@ -75,10 +83,10 @@ export function personnel(db, ui = {}) {
   return (
     head +
     `
-   <div class="panel inset"><p class="muted access-hint">Za postavljanje privremene lozinke odaberi ključ uz zaposlenika.</p>${db.people
+   <div class="panel inset"><p class="muted access-hint">Olovkom dodijeli nadimak bez promjene lozinke ili ukloni zaposlenika. Ključem postavi privremenu lozinku.</p>${db.people
      .map(
        (p) => `<div class="person">${avatar(p)}
-   <div class="flex"><strong>${esc(p.name)}</strong><small>${esc(p.job)}${db.accounts.includes(p.id) ? '' : ' · Bez prijave'}</small></div>
+   <div class="flex"><strong>${esc(p.name)}</strong><small>${esc(p.job)}${!db.loginNames?.[p.id] ? ' · Nedostaje nadimak' : db.accounts.includes(p.id) ? '' : ' · Bez prijave'}</small></div>
    <span class="muted">${roles[p.role]}</span>${p.id !== db.me.id && (db.me.role === 'admin' || p.role !== 'director') ? ib('access', 'KeyRound', 'Pristup za ' + p.name, p.id) : ''}${ib('person', 'Pencil', 'Uredi djelatnika ' + p.name, p.id)}</div>`,
      )
      .join('')}</div>`
@@ -125,7 +133,12 @@ export function editor(db, ui, action, id) {
           'vehicle',
           input('Marka i model', 'model', v.model) +
             `<div class="pair">${input('Registracija', 'plate', v.plate)}${input('Godište', 'year', v.year, 'number')}</div>` +
-            select('Zaduženje', 'driver', managers(db), v.driver) +
+            select(
+              'Zaduženje',
+              'driver',
+              v.id && !v.driver ? [['', 'Odaberi zaposlenika'], ...managers(db)] : managers(db),
+              v.driver,
+            ) +
             input('Registracija vrijedi do', 'registration', v.registration, 'date') +
             input('Kilometraža', 'km', v.km, 'number') +
             input('Sljedeći servis (km)', 'nextKm', v.nextKm, 'number') +
@@ -141,7 +154,7 @@ export function editor(db, ui, action, id) {
         'Pristup portalu',
         form(
           action,
-          `<h3>${esc(p.name)}</h3><p class="muted">Prijava putem ${esc(p.email)}</p>
+          `<h3>${esc(p.name)}</h3><p class="muted">${db.loginNames?.[id] ? 'Nadimak za prijavu · <b>' + esc(db.loginNames[id]) + '</b>' : ''}</p>${db.loginNames?.[id] ? '' : nicknameField('')}
       <p class="note">${db.accounts.includes(p.id) ? 'Nova lozinka odjavljuje sve postojeće sesije. ' : ''}Pri prvoj prijavi zaposlenik mora promijeniti lozinku.</p>` +
             input(
               'Privremena lozinka',
@@ -155,6 +168,35 @@ export function editor(db, ui, action, id) {
         ) + (db.accounts.includes(p.id) ? btn('disableAccount', 'Onemogući pristup', 'btn danger', id) : ''),
       ]
     }
+    case 'retire': {
+      const p = person(db, id)
+      const sites = db.sites.filter((s) => !s.closed && s.lead === id)
+      const vehicles = db.vehicles.filter((v) => v.driver === id)
+      const options = db.people.filter((x) => x.role !== 'worker' && x.id !== id)
+      const transfers =
+        sites.length || vehicles.length
+          ? `<div class="transfer-list"><strong>Zaduženja</strong>${sites.map((s) => '<span>' + esc(s.name) + '</span>').join('')}${vehicles.map((v) => '<span>' + esc(v.plate) + ' · ' + esc(v.model) + '</span>').join('')}</div>` +
+            select(
+              'Tko preuzima zaduženja?',
+              'replacement',
+              [['', 'Odaberi'], ...choices(options), ['none', 'Ostavi nedodijeljeno']],
+              '',
+            )
+          : ''
+      return [
+        'Ukloni zaposlenika',
+        form(
+          'retire',
+          `<h3>${esc(p.name)}</h3>
+      <p class="note">Zaposlenik odmah gubi pristup portalu i nestaje iz imenika i aktivnih ekipa. Brišu se budući rasporedi i današnji raspored bez upisanih sati.</p>
+      <p>Odrađeni sati i povijest ostaju u izvještajima. Prije potvrde provjeri današnje sate.</p>${transfers}
+      <label class="retire-confirm"><input type="checkbox" name="confirm" value="yes" required>Potvrđujem uklanjanje zaposlenika.</label>`,
+          'Ukloni zaposlenika',
+          id,
+        ),
+      ]
+    }
+
     case 'person': {
       const p = person(db, id) || {}
       return [
@@ -162,13 +204,25 @@ export function editor(db, ui, action, id) {
         form(
           'person',
           input('Ime i prezime', 'name', p.name) +
+            nicknameField(db.loginNames?.[id]) +
+            '<div class="pair employee-role">' +
             input('Radno mjesto', 'job', p.job) +
             select('Uloga', 'role', Object.entries(roles), p.role) +
+            '</div>' +
             input('Službeni telefon', 'phone', p.phone, 'tel') +
-            input('Službena e-pošta', 'email', p.email, 'email'),
+            input(
+              'E-pošta za kontakt (neobavezno)',
+              'email',
+              p.email,
+              'email',
+              'maxlength="160" autocomplete="off"',
+            ),
           'Spremi',
           id,
-        ),
+        ) +
+          (id && id !== db.me.id && (db.me.role === 'admin' || p.role !== 'director')
+            ? btn('retire', icon('Trash2', 16) + ' Ukloni zaposlenika', 'btn danger', id)
+            : ''),
       ]
     }
   }

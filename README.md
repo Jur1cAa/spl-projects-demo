@@ -4,9 +4,11 @@ Portal objedinjuje osobni raspored, šihtaricu, gradilišta, vozila, zahtjeve i 
 
 **Za Oracle Cloud slijedite [ORACLE.md](ORACLE.md).** Instalacija za tvrtku pokreće portal s praznom bazom i generira jednokratnu početnu lozinku. Aplikaciju možete instalirati na mobitel pri prijavi ili pod **Moj račun → Instaliraj aplikaciju**.
 
+Za postojeći servis na Renderu slijedite [upute za nadogradnju](NADOGRADNJA.md).
+
 ## Lokalna provjera Financija
 
-**Ogledna verzija za direktorov pregled.** U raspakiranoj mapi pokrenite `npm ci`, zatim `npm run demo:finance`. Otvorite [ogledni portal](http://127.0.0.1:3051/) i prijavite se kao `petra.maric@spl.example` s oglednom lozinkom `Primjer2026!`. Kliknite **Financije**. Za PDF treba Chromium. Za automatsku provjeru kroz Chromium pokrenite `npm run check:finance`.
+**Ogledna verzija za direktorov pregled.** U raspakiranoj mapi pokrenite `npm ci`, zatim `npm run demo:finance`. Otvorite [ogledni portal](http://127.0.0.1:3051/) i prijavite se kao `petra.maric` s oglednom lozinkom `Primjer2026!`. Kliknite **Financije**. Za PDF treba Chromium. Za automatsku provjeru kroz Chromium pokrenite `npm run check:finance`.
 
 U oglednoj verziji koristite izmišljene podatke. [Upute za direktora](FINANCIJE.md) opisuju unos već izdanih i zaprimljenih računa, plaćanja i izradu ponuda. Portal ne izdaje i ne šalje račune. [Plan](PLAN.md) opisuje nadogradnju.
 
@@ -22,7 +24,9 @@ Potreban je Node.js 22.13 ili noviji. Provjera je provedena uz Node.js 24.22.3 i
 ## Prva prijava i računi
 
 - Glavni račun je `admin`. Za Oracle Cloud početnu lozinku ispisuje `setup.sh`. Samo za lokalni razvoj bez zadane lozinke vrijedi `admin`. Promjena je obvezna prije pristupa bilo kojem modulu. Prije prvog pokretanja za stvarne korisnike postavite jedinstvenu početnu lozinku kroz varijablu okruženja `SPL_INITIAL_PASSWORD`. Lozinku promijenite prije otvaranja pristupa mreži.
-- U **Zaposlenici** dodajte direktora, voditelje i radnike sa službenim adresama e-pošte. Nakon dodavanja postavite privremenu lozinku. Zaposlenik se prijavljuje službenom adresom i mora promijeniti lozinku. Gumb ključa služi za postavljanje nove lozinke i onemogućavanje pristupa. Za direktorske račune to radi administrator.
+- U **Zaposlenici** direktor ili administrator upisuje nadimak pri dodavanju zaposlenika. E-pošta je neobavezna i služi za kontakt. Nakon spremanja ključem postavite privremenu lozinku. Zaposlenik se prijavljuje nadimkom i lozinkom. Pri prvoj prijavi mijenja privremenu lozinku. Za direktorske račune lozinku postavlja administrator.
+- Nadimak vidi zaposlenik u **Moj račun**. Urediti ga mogu samo direktor i administrator. Nadimak se ne prikazuje u imeniku kontakata, rasporedu ili izvještajima. Olovkom uredite nadimak bez promjene lozinke. Promjena već dodijeljenog nadimka drugoj osobi odjavljuje je sa svih uređaja.
+- U **Zaposlenici → olovka → Ukloni zaposlenika** potvrdite odlazak. Odrađeni sati i povijesni zapisi ostaju. Ključem se pristup može i privremeno onemogućiti bez uklanjanja iz ekipe.
 - **Isprobaj uloge** dostupan je samo administratoru u oglednom načinu. Promjene iz tih profila zapisuju se u istu oglednu bazu. Za provjeru istovremenog rada upotrijebite odvojene preglednike i različite račune.
 - Postojeći podaci stare jednokorisničke demonstracije nisu automatski uvezeni. Izvorni paket ne sadrži podatke, ključeve ni aktivne sesije.
 

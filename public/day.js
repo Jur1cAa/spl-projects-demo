@@ -269,7 +269,7 @@ export function dayEditor(db, ui, s, action, id) {
           '<p id="moveHint" class="note" hidden></p>' +
           (!guest && date <= db.today ? actualInput(null) : '') +
           '<small>Vrijedi samo za odabrani datum.' +
-          (guest ? ' Glavni voditelj ostaje ' + esc(person(db, s.lead).name) + '.' : '') +
+          (guest && s.lead ? ' Glavni voditelj ostaje ' + esc(person(db, s.lead).name) + '.' : '') +
           '</small>',
         'Dodaj za ovaj dan',
       ),

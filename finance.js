@@ -210,7 +210,7 @@ export function supply(f, db) {
         site: r.site,
         day: r.day,
         status: r.status,
-        author: db.people.find((x) => x.id === r.author)?.name || 'Administrator',
+        author: [...db.people, ...(db.former || [])].find((x) => x.id === r.author)?.name || 'Administrator',
         rows: r.rows.map((v, i) => ({ ...v, article: link?.items[i] || '' })),
         supplier: link?.supplier || '',
         due: link?.due || '',
@@ -270,7 +270,7 @@ export function sources(f, db, site, except = '') {
     const price = project?.rate || 0
     push(
       'labor:' + x.person + ':' + x.day,
-      'Rad · ' + x.day + ' · ' + find(db.people, x.person).name,
+      'Rad · ' + x.day + ' · ' + find([...db.people, ...(db.former || [])], x.person).name,
       asText(Math.round((x.worked * 1000) / 60), 3),
       'h',
       asText(price),

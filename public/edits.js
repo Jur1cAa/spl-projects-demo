@@ -57,7 +57,7 @@ function related(db, data) {
     case 'status':
       return [row(db.faults), row(db.vehicles, row(db.faults)?.vehicle)]
     case 'person':
-      return [row(db.people), db.accounts.includes(id)]
+      return [row(db.people), db.accounts.includes(id), db.loginNames?.[id]]
     case 'site':
       return [
         row(db.sites),

@@ -34,7 +34,7 @@ export const total = (list, plan = false) =>
   list.reduce((sum, s) => sum + (plan ? duration(s) : s.worked || 0), 0)
 export const time = (s) => s.start + ' – ' + s.end
 export const find = (list, id) => list.find((x) => x.id === id)
-export const person = (db, id) => find(db.people, id)
+export const person = (db, id) => find(db.people, id) || find(db.former || [], id)
 export const site = (db, id) => find(db.sites, id)
 export const myShifts = (db) =>
   db.shifts.filter((s) => s.person === db.me.id).sort((a, b) => a.day.localeCompare(b.day))
@@ -50,12 +50,16 @@ export const avatar = (p) =>
 export const map = (s) =>
   `<a class="btn outline" href="https://www.google.com/maps/dir/?api=1&amp;destination=${encodeURIComponent(s.address)}" target="_blank" rel="noopener noreferrer">${icon('Navigation', 17)} Upute</a>`
 export const phone = (p) =>
-  `<a class="call" href="tel:${esc(p.phone.replace(/[^+0-9]/g, ''))}" aria-label="Nazovi ${esc(p.name)}">${icon('Phone', 18)}</a>`
-export const contact = (
-  p,
-  detail = false,
-) => `<div class="person">${avatar(p)}<div class="flex"><strong>${esc(p.name)}</strong><small>${esc(detail ? p.job : p.phone)}</small>
-${detail ? `<a href="tel:${esc(p.phone.replace(/[^+0-9]/g, ''))}">${esc(p.phone)}</a><a href="mailto:${esc(p.email)}">${esc(p.email)}</a>` : ''}</div>${phone(p)}</div>`
+  !p?.phone
+    ? ''
+    : `<a class="call" href="tel:${esc(p.phone.replace(/[^+0-9]/g, ''))}" aria-label="Nazovi ${esc(p.name)}">${icon('Phone', 18)}</a>`
+export const contact = (p, detail = false) =>
+  !p
+    ? '<p class="muted">Voditelj nije dodijeljen.</p>'
+    : p.former
+      ? `<div class="person">${avatar(p)}<div><strong>${esc(p.name)}</strong><small>Bivši zaposlenik</small></div></div>`
+      : `<div class="person">${avatar(p)}<div class="flex"><strong>${esc(p.name)}</strong><small>${esc(detail ? p.job : p.phone)}</small>
+${detail ? `<a href="tel:${esc(p.phone.replace(/[^+0-9]/g, ''))}">${esc(p.phone)}</a>${p.email ? `<a href="mailto:${esc(p.email)}">${esc(p.email)}</a>` : ''}` : ''}</div>${phone(p)}</div>`
 export const empty = (text) => `<p class="placeholder">${text}</p>`
 export const detail = (name, value) =>
   `<div class="line"><span>${name}</span><strong>${esc(value)}</strong></div>`

@@ -25,6 +25,11 @@ import {
   getFile,
   removeFile,
   accountList,
+  nickname,
+  nicknameList,
+  setNickname,
+  forgetNickname,
+  verifyCurrent,
 } from './storage.js'
 
 const mime = {
@@ -109,6 +114,8 @@ function payload(db, s) {
   const out = view(db, s.uid)
   return {
     ...out,
+    nickname: s.owner === s.uid ? nickname(s.uid) : '',
+    ...(out.director ? { loginNames: nicknameList() } : {}),
     financeAccess: financeRole(db, s),
     today: today(),
     publicKey,
@@ -135,13 +142,7 @@ function api(req, res, s, data, blob) {
   if (data.action === 'password') {
     if (!s || s.uid !== data.actor) throw new Issue('Prijavi se ponovno.', 401)
     allow(s.uid === s.owner)
-    if (!s.temporary)
-      authenticate(
-        db,
-        s.uid === 'admin' ? 'admin' : db.people.find((p) => p.id === s.uid)?.email,
-        data.current,
-        true,
-      )
+    if (!s.temporary) verifyCurrent(s.uid, data.current)
     password(s.uid, data.password)
     return payload(db, signIn(req, res, s.uid))
   }
@@ -154,10 +155,15 @@ function api(req, res, s, data, blob) {
     const user = db.people.find((p) => p.id === id)
     const { director } = view(db, s.uid)
     allow(director && user && id !== s.uid && (s.uid === 'admin' || user.role !== 'director'))
+    if (db.revision !== data.revision) throw new Issue('Podaci su promijenjeni. Osvježi prikaz.', 409)
     if (data.disable) {
       disable(id)
       revokeFinance(id, db, s)
-    } else password(id, data.password, true)
+    } else {
+      if (data.nickname !== undefined) setNickname(id, data.nickname)
+      if (!nickname(id)) throw new Issue('Prvo upiši nadimak zaposlenika.')
+      password(id, data.password, true)
+    }
     db.revision++
     persist(db)
   } else {
@@ -165,6 +171,20 @@ function api(req, res, s, data, blob) {
     const events = change(db, s.uid, data, today(), blob?.meta)
     if (blob) putFile(blob.meta.id, blob.buf)
     if (action === 'removeFile') removeFile(id)
+    if (action === 'person') {
+      // Promjena podataka i dodjela jedinstvenog nadimka prolaze ili padaju zajedno.
+      const target = id || db.people.at(-1).id
+      const old = nickname(target)
+      if (!old || data.nickname !== undefined) {
+        setNickname(target, data.nickname)
+        if (old && old !== nickname(target) && target !== s.uid) revoke(target)
+      }
+    }
+    if (action === 'retire') {
+      disable(id)
+      forgetNickname(id)
+      revokeFinance(id, db, s)
+    }
     if (before && before !== data.role) {
       revoke(id)
       revokeFinance(id, db, s)
@@ -176,7 +196,7 @@ function api(req, res, s, data, blob) {
   return payload(db, s)
 }
 
-http
+export const server = http
   .createServer(async (req, res) => {
     res.setHeader('X-Content-Type-Options', 'nosniff')
     res.setHeader('Cache-Control', 'no-store')
@@ -258,7 +278,7 @@ http
       if (extname(asset) === '.zip') {
         const s = session(req)
         allow(asset === source && canDownload(loadState(), s))
-        res.setHeader('Content-Disposition', 'attachment; filename="SPL-Projects-Oracle.zip"')
+        res.setHeader('Content-Disposition', 'attachment; filename="SPL-Projects-Update.zip"')
       }
       if (
         !/^[a-zA-Z0-9-]+\.[a-z0-9]+$/.test(asset) ||

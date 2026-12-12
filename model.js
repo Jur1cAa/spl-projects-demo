@@ -62,6 +62,7 @@ function day(value) {
 export function emptyState() {
   return {
     people: [],
+    former: [],
     sites: [],
     vehicles: [],
     shifts: [],
@@ -135,6 +136,7 @@ export function view(db, uid) {
     .map((r) => ({ person: r.person, day: r.day }))
   const workerIds = new Set(db.people.filter((p) => p.role === 'worker').map((p) => p.id))
   const ownCrews = new Map(managed.map((s) => [s.id, new Set(s.team)]))
+  const retiredIds = new Set((db.former || []).map((p) => p.id))
   const shifts = db.shifts
     .filter((s) => s.person === uid || manages(s.site))
     .map((s) => {
@@ -146,7 +148,8 @@ export function view(db, uid) {
             protectedHours: s.worked !== null,
             absence: director || s.person === uid ? absent.kind : 'Odsutan',
           }
-        : lead && workerIds.has(s.person) && !ownCrews.get(s.site)?.has(s.person)
+        : retiredIds.has(s.person) ||
+            (lead && workerIds.has(s.person) && !ownCrews.get(s.site)?.has(s.person))
           ? { ...s, hoursOnly: true }
           : s
     })
@@ -179,6 +182,20 @@ export function view(db, uid) {
       author,
       name: sites.get(site).name,
     }))
+  // Kontakti i podaci o odlasku ne izlaze iz evidencije. Prikaži ime samo uz dostupnu povijest.
+  const relevant = new Set([...shifts, ...pastWork].map((r) => r.person))
+  for (const s of db.sites) if (history.has(s.id) || manages(s.id)) relevant.add(s.lead)
+  for (const rows of [db.files, db.notes, db.contacts, db.vtrs || [], requests]) {
+    for (const r of rows)
+      if (manages(r.site)) {
+        relevant.add(r.author)
+        relevant.add(r.updatedBy)
+      }
+  }
+  for (const f of db.faults) if (drives(f.vehicle)) relevant.add(f.author)
+  const former = (db.former || [])
+    .filter((p) => director || relevant.has(p.id))
+    .map(({ id, name, job }) => ({ id, name, job, former: true }))
   const allowedAlert = (a) =>
     a.to === uid &&
     (!a.invite || invites.some((i) => i.id === a.invite)) &&
@@ -187,6 +204,7 @@ export function view(db, uid) {
     (!a.vehicle || drives(a.vehicle))
   return {
     revision: db.revision,
+    former,
     me,
     director,
     lead,
@@ -254,7 +272,7 @@ export function change(db, uid, data, now, upload = null) {
   const events = []
   const notify = (targets, text, page, extra = {}) => {
     for (const to of new Set(targets))
-      if (to && to !== uid)
+      if (to && to !== uid && (to === 'admin' || db.people.some((p) => p.id === to)))
         events.push({
           id: randomUUID(),
           to,
@@ -272,7 +290,7 @@ export function change(db, uid, data, now, upload = null) {
         (x) => x.site === s.id && x.person === r.author && x.day >= r.from && x.day <= r.to,
       )
       if (!booked) continue
-      const name = required(db.people, r.author).name
+      const name = required([...db.people, ...(db.former || [])], r.author).name
       notify(managers(s), s.name + ' · Izmjena dostupnosti · ' + name, 'sites', {
         site: s.id,
         tab: 'agenda',
@@ -698,7 +716,12 @@ export function change(db, uid, data, now, upload = null) {
       const row = db.shifts.find((x) => x.site === s.id && x.day === date && x.person === data.person)
       permit(row && !s.closed)
       if (action === 'guestHours') permit(row.guest && (manages(s.id) || (lead && row.person === uid)))
-      else permit(manages(s.id) && !row.guest && required(db.people, row.person).role === 'worker')
+      else
+        permit(
+          manages(s.id) &&
+            ((db.former || []).some((p) => p.id === row.person) ||
+              (!row.guest && required(db.people, row.person).role === 'worker')),
+        )
       permit(director || date >= cutoff(now))
       requireThat(date <= now && !leaveOn(db, row.person, date), 'Provjeri datum i odsutnosti.')
       const minutes = data.worked === '' ? null : numeric(data.worked, 0, 1440)
@@ -880,9 +903,67 @@ export function change(db, uid, data, now, upload = null) {
       notify([person.id], 'Podaci o vozilu · ' + vehicle.plate, 'vehicles', { vehicle: saved.id })
       break
     }
+    case 'retire': {
+      permit(director && id !== uid && id !== 'admin')
+      const employee = required(db.people, id)
+      permit(me.role === 'admin' || employee.role !== 'director')
+      requireThat(data.confirm === 'yes', 'Potvrdi uklanjanje zaposlenika.')
+      const sites = db.sites.filter((s) => !s.closed)
+      const vehicles = db.vehicles.filter((v) => v.driver === id)
+      const assignment = sites.some((s) => s.lead === id) || vehicles.length > 0
+      const next = data.replacement === 'none' ? '' : data.replacement
+      if (assignment) {
+        requireThat(
+          data.replacement === 'none' ||
+            (next &&
+              next !== id &&
+              db.people.some((p) => p.id === next && ['lead', 'director'].includes(p.role))),
+          'Odaberi tko preuzima zaduženja ili ih ostavi nedodijeljena.',
+        )
+      }
+      for (const s of sites) {
+        const wasLead = s.lead === id
+        if (wasLead) s.lead = next
+        s.others = (s.others || []).filter((x) => x !== id && x !== s.lead)
+        s.team = s.team.filter((x) => x !== id)
+        if (wasLead && next) {
+          for (const row of db.shifts)
+            if (row.site === s.id && row.person === next && row.day >= now) delete row.guest
+          notify([next], 'Dodjela gradilišta · ' + s.name, 'sites', { site: s.id, tab: 'info' })
+        }
+      }
+      for (const v of vehicles) {
+        v.driver = next
+        if (next) notify([next], 'Zaduženje vozila · ' + v.plate, 'vehicles', { vehicle: v.id })
+      }
+      db.shifts = db.shifts.filter((r) => r.person !== id || r.day < now || r.worked !== null)
+      db.invites = (db.invites || []).filter(
+        (r) =>
+          r.person !== id && r.author !== id && !sites.some((s) => s.id === r.site && s.lead === r.person),
+      )
+      for (const r of db.requests) {
+        if (r.author !== id || r.group === 'material') continue
+        if (r.status === 'Na čekanju' || (r.group === 'gear' && r.status === 'Odobreno'))
+          r.status = 'Poništeno'
+        if (activeLeave(r) && r.to > now) {
+          if (r.from > now) r.status = 'Poništeno'
+          else {
+            r.previousEnd = r.to
+            r.to = now
+          }
+        }
+      }
+      db.alerts = db.alerts.filter((a) => a.to !== id)
+      const { name, job, role } = employee
+      ;(db.former ??= []).push({ id, name, job, role, ended: now, endedBy: uid })
+      db.people = db.people.filter((p) => p.id !== id)
+      break
+    }
     case 'person': {
       permit(director)
       const role = data.role
+      if (id && id !== uid && me.role !== 'admin' && required(db.people, id).role === 'director')
+        permit(role === 'director')
       requireThat(['worker', 'lead', 'director'].includes(role), 'Odaberi ulogu.')
       requireThat(id !== uid || role === 'director', 'Ne možeš ukloniti vlastita direktorska prava.')
       if (id && role === 'worker')
@@ -900,14 +981,14 @@ export function change(db, uid, data, now, upload = null) {
         name: line(data.name),
         job: line(data.job),
         phone: line(data.phone, 30),
-        email: line(data.email, 160).toLowerCase(),
+        email: optionalText(data.email, 160).toLowerCase(),
         role,
       }
       requireThat(
-        /^[+\d][\d /()-]{5,}$/.test(person.phone) && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(person.email),
+        /^[+\d][\d /()-]{5,}$/.test(person.phone) &&
+          (!person.email || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(person.email)),
         'Provjeri telefon i e-poštu.',
       )
-      requireThat(!db.people.some((p) => p.id !== id && p.email === person.email), 'E-pošta je već upisana.')
       if (id) {
         Object.assign(required(db.people, id), person)
         if (role !== 'lead') db.invites = (db.invites || []).filter((i) => i.person !== id)

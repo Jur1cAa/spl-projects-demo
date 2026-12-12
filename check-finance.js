@@ -94,7 +94,7 @@ try {
     })
   })
   await page.goto(url)
-  await page.fill('input[name=username]', 'petra.maric@spl.example')
+  await page.fill('input[name=username]', 'petra.maric')
   await page.fill('input[name=password]', 'Primjer2026!')
   await page.click('button[type=submit]')
 
@@ -339,9 +339,9 @@ try {
   }
   const admin = await pageFor('admin', 'admin')
   const password = 'PocetnaTestna1!'
-  for (const id of ['p0', 'p1']) await api(request, 'access', { id, password })
-  const worker = await pageFor('marko.horvat@spl.example', password)
-  const lead = await pageFor('ivan.kovac@spl.example', password)
+  for (const id of ['p0', 'p1']) await api(request, 'access', { id, password, nickname: 'qa-' + id })
+  const worker = await pageFor('qa-p0', password)
+  const lead = await pageFor('qa-p1', password)
   const head = await fresh()
   const docId = head.docs.find((x) => x.kind === 'invoice' && x.number).id
   const fid = head.attachments[0].id

@@ -41,4 +41,4 @@ export async function install(openDialog, toast) {
   )
 }
 export const downloadPanel = () =>
-  `<div class="install-help"><p>Kompletan portal, upute za Oracle Cloud, instalacija putem Dockera i provjere. Podaci korisnika i lozinke nisu u paketu.</p><a class="btn primary" href="/spl-portal.zip" download="SPL-Projects-Oracle.zip">${icon('Download', 18)} Preuzmi ZIP za Oracle Cloud</a><small>Raspakiraj ZIP i otvori ORACLE.md.</small></div>`
+  `<div class="install-help"><p>Kompletan portal, upute za Render i Oracle Cloud, instalacija putem Dockera i provjere. Podaci korisnika i lozinke nisu u paketu.</p><a class="btn primary" href="/spl-portal.zip" download="SPL-Projects-Update.zip">${icon('Download', 18)} Preuzmi ZIP aplikacije</a><small>Raspakiraj ZIP i otvori NADOGRADNJA.md.</small></div>`

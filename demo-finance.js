@@ -8,13 +8,14 @@ process.env.SPL_DATA = mkdtempSync(join(tmpdir(), 'spl-fin-demo-'))
 process.env.HOST = '127.0.0.1'
 process.env.PORT ||= '3051'
 process.argv.push('--sample')
-const { password } = await import('./storage.js')
+const { password, setNickname } = await import('./storage.js')
 const { saveFinance, loadFinance } = await import('./fin-store.js')
 const now = today()
 const session = { uid: 'p2', owner: 'p2' }
 const act = (action, data) =>
   saveFinance(session, { ...data, actor: 'p2', version: loadFinance().revision, action }).result.id
 const method = terms[0]
+setNickname('p2', 'petra.maric')
 password('p2', 'Primjer2026!')
 const client = (name, email, role = 'Klijent') =>
   act('partner', {
@@ -164,6 +165,6 @@ act('draft', {
     },
   ],
 })
-console.log('Ogledni podaci · ' + process.env.SPL_DATA + ' · petra.maric@spl.example / Primjer2026!')
+console.log('Ogledni podaci · ' + process.env.SPL_DATA + ' · petra.maric / Primjer2026!')
 console.log('Lokalni pregled · http://127.0.0.1:' + process.env.PORT + '/')
 await import('./server.js')

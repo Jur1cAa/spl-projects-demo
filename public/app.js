@@ -236,6 +236,7 @@ async function save(data, form = null, jump = null) {
         : a === 'subscribe'
           ? await registerPush(db, request)
           : await commit(data)
+    if (a === 'retire') ui.reportPerson = ''
     if (a === 'vtr') ui.vtrFilter = 'all'
     if (a === 'note') drafts.delete(data.site)
     if (a === 'assignLeave' && ui.page === 'sites') ui.day = data.from
@@ -281,6 +282,7 @@ async function save(data, form = null, jump = null) {
         {
           assignLeave: 'Odsutnost je upisana u raspored.',
           report: 'Kvar je prijavljen.',
+          retire: 'Zaposlenik je uklonjen. Odrađeni sati su sačuvani.',
           note: 'Bilješka je poslana.',
           removeShift: 'Zaposlenik je uklonjen iz rasporeda.',
           workday: 'Radno vrijeme je spremljeno za cijelu ekipu.',
@@ -599,6 +601,9 @@ document.addEventListener('submit', (e) => {
       .getAll('item')
       .map((name, i) => ({ name, amount: fields.getAll('amount')[i], unit: fields.getAll('unit')[i] }))
   save(data, form)
+})
+modal.addEventListener('close', () => {
+  if (!modal.open) modal.replaceChildren()
 })
 modal.addEventListener('cancel', (e) => {
   if (busy) e.preventDefault()

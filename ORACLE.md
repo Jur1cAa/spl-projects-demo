@@ -39,7 +39,7 @@ sudo bash setup.sh
 Upišite naziv domene bez protokola i putanje, npr. `portal.primjer.hr`, te valjanu adresu e-pošte za certifikat i kontakt Web Pusha. Caddy automatski traži i obnavlja TLS certifikat. Kod prve instalacije skripta upisuje postavke u zaštićeni `.env` i ispisuje nasumično generiranu početnu lozinku. Ako prva instalacija zastane, ispravite problem pa ponovite naredbu. Početna lozinka nalazi se pod `SPL_INITIAL_PASSWORD` u `.env` i vrijedi samo do prve promjene. Nemojte dijeliti tu datoteku.
 
 1. Otvorite portal preko HTTPS-a u pregledniku. Prijavite se kao `admin` i odmah postavite vlastitu novu lozinku.
-2. U **Zaposlenici** dodajte direktora i ključem mu postavite privremenu lozinku. Direktor se prijavljuje svojom e-poštom i ima financijske ovlasti. Administrator se ne vodi kao zaposlenik.
+2. U **Zaposlenici** dodajte direktora s nadimkom i ključem mu postavite privremenu lozinku. Direktor se prijavljuje svojim nadimkom i lozinkom i ima financijske ovlasti. Administrator se ne vodi kao zaposlenik.
 3. Dodajte voditelje i radnike. Svakoj osobi dodijelite zasebnu prijavu. Provjerite prikaz uloga s izmišljenim podacima prije unosa stvarnih podataka.
 4. Prvo provjerite jedno gradilište, raspored za dva dana, sate, VTR, obavijesti i dokumente. Prije uporabe ponuda provjerite podatke tvrtke. Portal evidentira račune izdane drugdje. Ne izdaje eRačune.
 

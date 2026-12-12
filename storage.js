@@ -22,6 +22,7 @@ store.exec(`
  CREATE TRIGGER IF NOT EXISTS kept_log BEFORE DELETE ON fin_log BEGIN SELECT RAISE(ABORT,'Zaštićen dnevnik'); END;
  CREATE TABLE IF NOT EXISTS state (id INTEGER PRIMARY KEY, body TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS accounts (uid TEXT PRIMARY KEY, salt TEXT, hash BLOB, temporary INTEGER);
+ CREATE TABLE IF NOT EXISTS nicknames (uid TEXT PRIMARY KEY, label TEXT NOT NULL, folded TEXT NOT NULL UNIQUE);
  CREATE TABLE IF NOT EXISTS sessions (key TEXT PRIMARY KEY, uid TEXT, until INTEGER, acting TEXT);
  CREATE TABLE IF NOT EXISTS subscriptions (endpoint TEXT PRIMARY KEY, uid TEXT, data TEXT, session TEXT);
  CREATE TABLE IF NOT EXISTS uploads (id TEXT PRIMARY KEY, content BLOB);
@@ -53,7 +54,7 @@ const random = () => randomBytes(32).toString('hex')
 const ttl = 7 * 86400
 export function revoke(uid) {
   sql('DELETE FROM subscriptions WHERE uid=?').run(uid)
-  sql('DELETE FROM sessions WHERE uid=?').run(uid)
+  sql('DELETE FROM sessions WHERE uid=? OR acting=?').run(uid, uid)
 }
 export function disable(uid) {
   revoke(uid)
@@ -76,22 +77,56 @@ export function password(uid, pass, temporary = false, bootstrap = false) {
   )
   revoke(uid)
 }
+// Podaci za prijavu ne pripadaju imeniku ni zajedničkom JSON-u portala.
+const fold = (value) =>
+  String(value ?? '')
+    .normalize('NFKC')
+    .trim()
+    .toLowerCase()
+export const nickname = (uid) =>
+  uid === 'admin' ? 'admin' : sql('SELECT label FROM nicknames WHERE uid=?').get(uid)?.label || ''
+export const nicknameList = () =>
+  Object.fromEntries(
+    sql('SELECT uid,label FROM nicknames')
+      .all()
+      .map((row) => [row.uid, row.label]),
+  )
+export const forgetNickname = (uid) => sql('DELETE FROM nicknames WHERE uid=?').run(uid)
+export function setNickname(uid, value) {
+  const label = typeof value === 'string' ? value.normalize('NFKC').trim() : ''
+  const folded = fold(label)
+  if (uid === 'admin' || folded === 'admin' || !/^[\p{L}\p{Nd}][\p{L}\p{Nd}_.-]{2,31}$/u.test(label))
+    throw new Issue(
+      'Odaberi nadimak od 3 do 32 znaka. Započni slovom ili brojkom. Dopušteni su i točka, crtica i donja crta. Nadimak admin je rezerviran.',
+    )
+  if (sql('SELECT uid FROM nicknames WHERE folded=? AND uid<>?').get(folded, uid))
+    throw new Issue('Nadimak nije dostupan. Odaberi drugi.')
+  sql(
+    'INSERT INTO nicknames VALUES(?,?,?) ON CONFLICT(uid) DO UPDATE SET label=excluded.label,folded=excluded.folded',
+  ).run(uid, label, folded)
+}
 const failures = new Map()
-export function authenticate(db, username, pass, changingPassword = false) {
-  const name = String(username).trim().toLowerCase()
-  const uid = name === 'admin' ? 'admin' : db.people.find((p) => p.email === name)?.id
+function verify(uid, pass, changingPassword = false) {
   const key = uid || 'unknown'
   const attempts = (failures.get(key) || []).filter((ts) => ts > Date.now() - 60000)
   if (attempts.length >= 8) throw new Issue('Previše pokušaja. Pokušaj za minutu.', 429)
   const acc = uid && sql('SELECT * FROM accounts WHERE uid=?').get(uid)
-  const hash = scryptSync(String(pass).slice(0, 128), acc?.salt || 'invalid', 64)
+  const hash = scryptSync(typeof pass === 'string' ? pass.slice(0, 128) : '', acc?.salt || 'invalid', 64)
   if (!acc || typeof pass !== 'string' || pass.length > 128 || !timingSafeEqual(hash, acc.hash)) {
     failures.set(key, [...attempts, Date.now()])
     if (changingPassword) throw new Issue('Trenutna lozinka nije ispravna.')
-    throw new Issue('Provjeri korisničko ime i lozinku.', 401)
+    throw new Issue('Provjeri nadimak i lozinku.', 401)
   }
   failures.delete(key)
   return uid
+}
+export function authenticate(db, username, pass, changingPassword = false) {
+  const name = typeof username === 'string' ? fold(username) : ''
+  const uid = name === 'admin' ? 'admin' : sql('SELECT uid FROM nicknames WHERE folded=?').get(name)?.uid
+  return verify(uid === 'admin' || db.people.some((p) => p.id === uid) ? uid : null, pass, changingPassword)
+}
+export function verifyCurrent(uid, pass) {
+  return verify(uid, pass, true)
 }
 export function session(req) {
   const token = req.headers.cookie?.match(/(?:^|; *)splSession=([a-f0-9]{64})(?:;|$)/)?.[1]

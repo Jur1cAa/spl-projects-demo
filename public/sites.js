@@ -52,7 +52,7 @@ const fieldset = (label, rows, key, checked) =>
 function info(db, s) {
   const extras = db.contacts.filter((c) => c.site === s.id)
   return `<div class="between"><div><h3>${esc(s.name)}</h3><p class="muted">${esc(s.address)}</p></div>${map(s)}</div>
- ${detail('Faza', s.phase)}${detail('Glavni voditelj', person(db, s.lead).name)}
+ ${detail('Faza', s.phase)}${detail('Glavni voditelj', person(db, s.lead)?.name || 'Nije dodijeljen')}
  ${s.note ? '<p class="note">' + esc(s.note) + '</p>' : ''}
  <div class="between part"><h3>Investitor i izvođači</h3>${s.closed ? '' : make('contact', 'Kontakt')}</div>
  ${
@@ -104,6 +104,7 @@ function content(db, ui, s) {
           .join('') || empty('Nema raspoređenih za odabrani datum.')) +
         '<div class="between part"><strong>Stalna ekipa</strong></div>' +
         [...new Set([s.lead, ...(s.others || []), ...s.team])]
+          .filter(Boolean)
           .map((id) => contact(person(db, id), true))
           .join('') +
         (db.director && !s.closed
@@ -211,7 +212,12 @@ export function siteEditor(db, ui, action, id) {
           'site',
           input('Naziv', 'name', loc.name) +
             input('Adresa', 'address', loc.address) +
-            select('Glavni voditelj', 'lead', choices(managers), loc.lead) +
+            select(
+              'Glavni voditelj',
+              'lead',
+              loc.id && !loc.lead ? [['', 'Odaberi voditelja'], ...choices(managers)] : choices(managers),
+              loc.lead,
+            ) +
             input('Faza radova', 'phase', loc.phase || 'U pripremi') +
             `<label>Opće upute za dolazak (neobavezno)<textarea name="note" rows="3" maxlength="500" placeholder="Npr. ulaz s dvorišne strane">${esc(loc.note)}</textarea></label>` +
             fieldset('Dodatni voditelji sa stalnim pristupom', leads, 'others', loc.others) +
