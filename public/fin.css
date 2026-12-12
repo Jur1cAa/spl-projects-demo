@@ -1,0 +1,733 @@
+/* Financije se oslanjaju na tipografiju i paletu portala. */
+.bar:has(nav button:nth-child(6)) {
+  gap: 16px;
+}
+.bar:has(nav button:nth-child(6)) nav button {
+  padding-inline: 9px;
+}
+@media (min-width: 761px) and (max-width: 1280px) {
+  .bar:has(nav button:nth-child(6)) .who {
+    display: none;
+  }
+}
+@media (min-width: 761px) and (max-width: 1120px) {
+  .bar:has(nav button:nth-child(6)) nav button svg {
+    display: none;
+  }
+  .bar:has(nav button:nth-child(6)) nav button {
+    padding-inline: 6px;
+    font-size: 0.84rem;
+  }
+}
+@media (min-width: 761px) and (max-width: 940px) {
+  .bar:has(nav button:nth-child(6)) :is(nav, .tools) {
+    gap: 2px;
+  }
+  .bar:has(nav button:nth-child(6)) nav button {
+    font-size: 0.77rem;
+    padding-inline: 4px;
+  }
+  .bar:has(nav button:nth-child(6)) {
+    gap: 6px;
+  }
+  .bar:has(nav button:nth-child(6)) .brand img {
+    width: 74px;
+  }
+}
+@media (max-width: 760px) {
+  .bar:has(nav button:nth-child(6)) nav button {
+    padding-inline: 0;
+    min-width: 0;
+    font-size: clamp(0.53rem, 2.4vw, 0.77rem);
+    letter-spacing: -0.03em;
+  }
+  .bar:has(nav button:nth-child(6)) nav {
+    gap: 0;
+  }
+}
+#fin {
+  font-variant-numeric: tabular-nums;
+}
+#fin[aria-busy] button {
+  cursor: progress;
+  pointer-events: none;
+}
+#fin :where(.fmain, .fbody, form, .fviewer aside, .fitems, .fpos) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-content: start;
+}
+#fin .fmain {
+  gap: 20px;
+}
+#fin .ftitle,
+.fhead,
+.ftop,
+.factions,
+.fsum,
+.frow,
+.fdrow,
+.fdetail,
+.fcheck,
+.fsource,
+.fdescription,
+.fin-file,
+.ftabs,
+.flegend,
+.fpo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#fin :is(.ftitle, .ftop, .factions, .fhead, .fsum) {
+  flex-wrap: wrap;
+}
+#fin :is(.ftitle, .fhead, .ftop, .fdetail) {
+  justify-content: space-between;
+}
+#fin h1 {
+  font-size: clamp(1.7rem, 3vw, 2.2rem);
+  font-weight: 800;
+  letter-spacing: -0.045em;
+}
+#fin .ftitle span {
+  font-size: 0.78rem;
+  color: #6b5353;
+  font-weight: 650;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+#fin .ftitle span:before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #c38626;
+}
+#fin .fhead h2 {
+  font-size: 1.13rem;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+  flex: 1;
+}
+#fin :is(.fcard, .ftabs, .fstrip) {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: white;
+  min-width: 0;
+  box-shadow: 0 2px 6px #12273904;
+}
+#fin .ftabs {
+  padding: 5px;
+  gap: 3px;
+  justify-content: space-between;
+}
+#fin .ftabs button {
+  flex: auto;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 0.84rem;
+  padding: 8px;
+  min-height: 42px;
+}
+#fin .ftabs :is(.active, button:hover),
+#fin .on {
+  background: var(--wash);
+  color: var(--accent);
+}
+#fin .ftab-select {
+  display: none;
+}
+#fin .factions {
+  align-items: flex-end;
+  gap: 8px;
+}
+#fin .btn {
+  font-size: 0.84rem;
+  padding: 9px 14px;
+  min-height: 42px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+#fin .subtle {
+  background: white;
+  border: 1px solid #dfe1e6;
+}
+#fin .flink {
+  color: var(--accent);
+  padding-inline: 4px;
+}
+#fin .fstrip,
+.fcols,
+.ffilters,
+.fgrid,
+.feditor,
+.fviewer,
+.flines {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+#fin .fstrip {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+  padding: 20px 0;
+}
+#fin .fmetric {
+  padding: 0 22px;
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  overflow-wrap: anywhere;
+}
+#fin .fmetric + .fmetric {
+  border-left: 1px solid var(--line);
+}
+#fin .fmetric b {
+  font-size: clamp(1.15rem, 2.1vw, 1.72rem);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+#fin .fmetric:nth-child(3) b {
+  color: #12734d;
+}
+#fin :is(.fmetric, .frow, .fcard, .fsource) small,
+#fin .muted,
+#fin .fpartner,
+#fin [data-num] {
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.45;
+  display: block;
+}
+#fin .fmetric small:first-child {
+  font-size: 0.87rem;
+  font-weight: 700;
+}
+#fin .fcard {
+  padding: 20px 24px;
+}
+#fin .fcard > .fhead {
+  margin-bottom: 14px;
+  min-height: 34px;
+}
+#fin .fcard > .factions {
+  margin: 12px 0;
+}
+#fin .fchart {
+  margin: 26px 0 16px;
+}
+#fin .fchart svg {
+  width: 100%;
+  display: block;
+}
+#fin .flegend {
+  gap: 6px;
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+#fin .flegend b {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-weight: inherit;
+  margin-left: 10px;
+}
+#fin .flegend:before,
+#fin .flegend b:before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  background: #303b50;
+  border-radius: 3px;
+}
+#fin .flegend b:before {
+  background: #de4752;
+}
+#fin .frow {
+  width: 100%;
+  text-align: left;
+  padding: 14px 0;
+  min-width: 0;
+  justify-content: flex-start;
+  line-height: 1.45;
+  font-size: 0.9rem;
+}
+#fin .frow:hover {
+  background: #f8f9fb;
+}
+#fin .frow .flex {
+  flex: 1;
+  min-width: 0;
+}
+#fin .frow strong {
+  font-weight: 750;
+}
+#fin .frow small {
+  margin-top: 3px;
+  font-weight: 550;
+}
+#fin .frow b {
+  text-align: right;
+  max-width: 36%;
+  overflow-wrap: anywhere;
+  letter-spacing: -0.01em;
+}
+#fin .frow > b:empty {
+  display: none;
+}
+#fin .frow > .icon {
+  color: #979ba3;
+}
+#fin :is(.frow + .frow, .fdrow + .fdrow, .fdetail + .fdetail, .fsource + .fsource) {
+  border-top: 1px solid #eceef2;
+}
+#fin .fglyph {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  background: var(--page);
+  color: #545f72;
+  flex: none;
+}
+#fin .fpill {
+  display: inline-flex;
+  justify-self: start;
+  align-items: center;
+  border-radius: 20px;
+  padding: 5px 10px;
+  font-size: 0.73rem;
+  font-weight: 750;
+  background: #f0f3f8;
+  color: #45546b;
+}
+#fin .fpill.ok {
+  background: #e5f6ef;
+  color: #116845;
+}
+#fin .fpill.late {
+  background: var(--wash);
+  color: #aa1823;
+}
+#fin .fpill.wait {
+  background: #fdf3dd;
+  color: #845400;
+}
+#fin .fdetail {
+  padding: 11px 0;
+  font-size: 0.87rem;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+#fin .fdetail b {
+  text-align: right;
+  max-width: 68%;
+}
+#fin .fdetail span {
+  color: var(--muted);
+}
+#fin .fdetail + .factions {
+  margin-top: 12px;
+}
+#fin .ffilters {
+  grid-template-columns: 1.5fr repeat(5, minmax(0, 1fr)) auto;
+  gap: 10px;
+  align-items: end;
+}
+#fin .fsum {
+  gap: 10px 24px;
+  background: var(--page);
+  padding: 12px 14px;
+  border-radius: 10px;
+  margin: 20px 0 4px;
+  font-weight: 700;
+}
+#fin label {
+  font-size: 0.82rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#fin :is(label, .btn) {
+  margin: 0;
+}
+#fin :is(select, input, textarea) {
+  padding: 9px 10px;
+  min-height: 42px;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 0.91rem;
+  border: 1px solid #d6dae2;
+  border-radius: 9px;
+}
+#fin select {
+  padding-right: 29px;
+  background-position: right 7px center;
+}
+#fin input[type='checkbox'] {
+  width: 17px;
+  height: 17px;
+  min-height: 0;
+  accent-color: var(--accent);
+  margin: 0;
+  flex: none;
+  cursor: pointer;
+}
+#fin .fcheck {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 42px;
+}
+#fin .fgrid {
+  gap: 14px;
+}
+#fin .fw {
+  grid-column: 1/-1;
+}
+#fin .ffold {
+  border-top: 1px solid var(--line);
+  font-size: 0.87rem;
+}
+#fin summary {
+  padding: 14px 0;
+  font-weight: 750;
+  cursor: pointer;
+}
+#fin .fsource {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  cursor: pointer;
+  padding: 11px 2px;
+}
+#fin .fsource span:first-of-type {
+  flex: 1;
+}
+#fin .fsource:has(:disabled) {
+  opacity: 0.6;
+  cursor: default;
+}
+#fin .fin-file {
+  overflow-wrap: anywhere;
+  margin: 8px 0;
+}
+#fin dialog {
+  width: min(94vw, 610px);
+  max-height: 92dvh;
+  background: #fff;
+}
+#fin dialog.big {
+  width: min(96vw, 1280px);
+}
+#fin .fbar {
+  padding: 14px 24px;
+  position: sticky;
+  top: 0;
+  background: #fff;
+  z-index: 2;
+  border-bottom: 1px solid var(--line);
+}
+#fin .fbody {
+  padding: 22px 24px;
+}
+#fin .fbody > form {
+  gap: 16px;
+}
+#fin .fbody .fdetail {
+  padding: 6px 0;
+}
+#fin form > .factions {
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+#fin .fviewer {
+  grid-template-columns: minmax(0, 1.7fr) minmax(320px, 1fr);
+  gap: 26px;
+}
+#fin .feditor {
+  grid-template-columns: minmax(0, 1.17fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 24px;
+}
+#fin .feditor aside {
+  position: sticky;
+  top: 88px;
+  gap: 10px;
+  max-height: calc(92dvh - 106px);
+  overflow: auto;
+}
+#fin .fviewer aside {
+  display: grid;
+  gap: 12px;
+}
+#fin :is(.fviewer > div, .flive) {
+  background: #eceef3;
+  border-radius: 12px;
+  padding: 14px;
+  min-width: 0;
+}
+#fin .fviewer > div {
+  align-self: start;
+}
+#fin .page-frame {
+  box-shadow: 0 2px 8px #1a20330b;
+}
+#fin fieldset {
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  border: 0;
+}
+#fin fieldset.fitem {
+  background: #f6f7fa;
+  border-radius: 12px;
+  padding: 14px;
+}
+#fin .fdescription {
+  align-items: end;
+}
+#fin .fdescription > label,
+#fin .fpo label {
+  flex: 1;
+}
+#fin .flines {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+#fin .flines label:nth-child(6) {
+  grid-column: span 2;
+}
+#fin .fpo {
+  align-items: end;
+  flex-wrap: wrap;
+}
+#fin .fpo .fdetail {
+  width: 100%;
+}
+#fin .fmatches:not(:empty) {
+  display: grid;
+  gap: 3px;
+  margin: 6px 0;
+}
+#fin .fmatches .btn {
+  justify-content: flex-start;
+  text-align: left;
+}
+#fin .fnote,
+#fin .fcard > p {
+  color: var(--muted);
+  font-size: 0.86rem;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+#fin .ferror:not(:empty) {
+  background: var(--wash);
+  color: #981522;
+  font-size: 0.9rem;
+  padding: 12px;
+  border-radius: 9px;
+}
+#fin :is(.fpartner, .ferror):empty {
+  display: none;
+}
+#fin .flive-sum {
+  padding: 10px 16px;
+  background: var(--page);
+  border-radius: 12px;
+}
+#fin .flive-sum .fdetail:last-child {
+  font-size: 1.1rem;
+}
+@media (max-width: 1150px) {
+  #fin .ffilters {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  #fin .ftabs button svg {
+    display: none;
+  }
+  #fin .fmetric {
+    padding: 0 14px;
+  }
+}
+@media (max-width: 960px) {
+  #fin .ftabs {
+    display: none;
+  }
+  #fin .ftab-select {
+    display: block;
+  }
+  #fin .feditor,
+  #fin .fviewer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #fin .feditor aside {
+    position: static;
+    max-height: none;
+  }
+  #fin .fviewer aside {
+    grid-row: 1;
+  }
+  #fin .fcols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #fin .fstrip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 22px;
+  }
+  #fin .fmetric:nth-child(3) {
+    border: 0;
+  }
+  #fin .fchart {
+    max-width: 540px;
+    margin-inline: auto;
+  }
+}
+@media (max-width: 700px) {
+  #fin .fmain {
+    gap: 14px;
+  }
+  #fin .ftitle span {
+    font-size: 0.71rem;
+  }
+  #fin .fhead h2 {
+    font-size: 1rem;
+  }
+  #fin .fcard,
+  #fin .fbody,
+  #fin .fbar {
+    padding: 15px;
+  }
+  #fin .fmetric {
+    padding: 0 12px;
+    gap: 3px;
+  }
+  #fin .fmetric small:last-child {
+    font-size: 0.7rem;
+  }
+  #fin .ftop {
+    gap: 14px;
+  }
+  #fin .ftop > label,
+  #fin .ftop .factions,
+  #fin .fmain > .factions > label {
+    width: 100%;
+  }
+  #fin .ftop .btn {
+    flex: 1 1 43%;
+  }
+  #fin .btn {
+    font-size: 0.8rem;
+    padding: 9px;
+  }
+  #fin .frow {
+    gap: 6px 10px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    font-size: 0.83rem;
+  }
+  #fin .frow .flex {
+    grid-row: 1/3;
+  }
+  #fin .frow :is(.fglyph, svg) {
+    display: none;
+  }
+  #fin .frow .fpill {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: end;
+    padding: 2px 7px;
+  }
+  #fin .frow b {
+    max-width: 30vw;
+    grid-column: 2;
+    grid-row: 1;
+  }
+  #fin .frow:not(:has(.fpill)) b {
+    grid-row: 1/3;
+  }
+  #fin .ffilters,
+  #fin .flines {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #fin .fgrid {
+    gap: 12px;
+  }
+  #fin .fpo {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #fin :is(.fviewer > div, .flive) {
+    padding: 6px;
+  }
+  #fin dialog,
+  #fin dialog.big {
+    width: 100vw;
+    margin: auto auto 0;
+    border-radius: 16px 16px 0 0;
+    max-height: 96dvh;
+  }
+  #fin .fbody {
+    padding-bottom: max(18px, env(safe-area-inset-bottom));
+  }
+  #fin .feditor > form {
+    gap: 14px;
+  }
+  #fin .feditor .factions {
+    position: sticky;
+    bottom: 0;
+    background: white;
+    z-index: 1;
+    padding: 10px 0;
+  }
+}
+@media (max-width: 410px) {
+  #fin .fgrid {
+    grid-template-columns: 1fr;
+  }
+  #fin .fmetric b {
+    font-size: 1.02rem;
+  }
+}
+@media print {
+  body:has(#fin dialog[open] .paper)
+    :is(header, footer, .acting, .fmain, .fbar, .fviewer aside, .feditor form, .feditor .fhead, #toast) {
+    display: none !important;
+  }
+  body:has(#fin dialog[open] .paper) {
+    overflow: visible !important;
+    background: white;
+  }
+  #fin dialog[open]::backdrop {
+    display: none;
+  }
+  body:has(#fin dialog[open] .paper)
+    :is(main, #fin dialog[open], .fbody, .fviewer, .fviewer > div, .feditor, .feditor aside, .flive) {
+    display: block !important;
+    position: static !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    max-height: none !important;
+    height: auto !important;
+    width: 100% !important;
+    max-width: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    background: white !important;
+  }
+}
+#fin .fremind {
+  background: #edf1f8;
+  color: #354668;
+  justify-self: start;
+  min-height: 34px;
+  padding: 7px 12px;
+}
+#fin [hidden] {
+  display: none;
+}

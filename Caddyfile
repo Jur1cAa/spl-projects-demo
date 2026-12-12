@@ -1,0 +1,14 @@
+{
+    email {$SPL_EMAIL}
+    admin off
+}
+
+{$SPL_DOMAIN} {
+    encode zstd gzip
+    header {
+        Strict-Transport-Security "max-age=31536000"
+        X-Frame-Options "DENY"
+        -Server
+    }
+    reverse_proxy portal:3000
+}

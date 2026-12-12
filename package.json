@@ -1,0 +1,22 @@
+{
+  "name": "spl-portal",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "preview": "node server.js --sample",
+    "test": "node --test",
+    "demo:finance": "node demo-finance.js",
+    "check:finance": "node check-finance.js"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "docx": "^9.5.1",
+    "fflate": "^0.8.4",
+    "playwright-core": "^1.55.1",
+    "web-push": "^3.6.7",
+    "write-excel-file": "4.1.1"
+  }
+}

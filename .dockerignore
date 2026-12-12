@@ -1,0 +1,10 @@
+**
+!Dockerfile
+!package*.json
+!*.js
+!public/
+!public/**
+public/*.zip
+*.test.js
+demo-finance.js
+check-*.js

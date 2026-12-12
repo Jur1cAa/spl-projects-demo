@@ -1,0 +1,24 @@
+{
+  "name": "SPL Projects · Portal zaposlenika",
+  "short_name": "SPL Projects",
+  "start_url": "/",
+  "display": "standalone",
+  "theme_color": "#ffffff",
+  "background_color": "#f6f7fa",
+  "icons": [
+    {
+      "src": "/icon192.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    },
+    {
+      "src": "/icon512.png",
+      "type": "image/png",
+      "sizes": "512x512"
+    }
+  ],
+  "id": "/",
+  "scope": "/",
+  "lang": "hr",
+  "description": "Raspored, sati, gradilišta i zahtjevi zaposlenika SPL Projects."
+}

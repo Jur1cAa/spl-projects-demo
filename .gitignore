@@ -1,0 +1,10 @@
+demo-data/
+public/teren.zip
+preview-data/
+portal-data/
+node_modules/
+public/*.zip
+
+.env
+backups/
+*.sqlite*

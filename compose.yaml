@@ -1,0 +1,46 @@
+name: spl-projects
+services:
+  portal:
+    build: .
+    image: spl-projects:local
+    restart: unless-stopped
+    init: true
+    shm_size: 256mb
+    environment:
+      SPL_INITIAL_PASSWORD: ${SPL_INITIAL_PASSWORD:?Prvo pokreni setup.sh}
+      SPL_PUSH_CONTACT: mailto:${SPL_EMAIL:?Nedostaje e-posta}
+    volumes:
+      - portal_data:/data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      portal:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SPL_DOMAIN: ${SPL_DOMAIN:?Nedostaje domena}
+      NO_PROXY: "portal,localhost,127.0.0.1"
+      no_proxy: "portal,localhost,127.0.0.1"
+      SPL_EMAIL: ${SPL_EMAIL:?Nedostaje e-posta}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"
+volumes:
+  portal_data:
+  caddy_data:
+  caddy_config:
