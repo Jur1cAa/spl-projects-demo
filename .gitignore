@@ -8,3 +8,9 @@ public/*.zip
 .env
 backups/
 *.sqlite*
+*.db
+*.db-*
+*.dump
+*.sql
+.env.*
+*.pem

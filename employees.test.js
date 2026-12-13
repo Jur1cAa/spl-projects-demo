@@ -90,6 +90,16 @@ test('Aktivna zaduženja prelaze zamjeni, a povijesni zapisi završenog gradili�
 test('Prijelaz postojeće baze, privatni nadimci, prijava i opoziv pristupa preko HTTP-a', async (t) => {
   const secret = () => randomBytes(20).toString('hex')
   const pass = secret()
+  // Testovi i ogledni podaci nikad ne otvaraju produkcijsku bazu.
+  for (const key of [
+    'DATABASE_URL',
+    'RENDER',
+    'RENDER_SERVICE_ID',
+    'SPL_PUSH_CONTACT',
+    'SPL_INITIAL_PASSWORD',
+  ])
+    delete process.env[key]
+  process.env.NODE_ENV = 'test'
   Object.assign(process.env, {
     HOST: '127.0.0.1',
     PORT: '0',
@@ -100,8 +110,8 @@ test('Prijelaz postojeće baze, privatni nadimci, prijava i opoziv pristupa prek
   const db = sample(now)
   delete db.former
   db.sample = false
-  persist(db)
-  for (const id of ['admin', 'p2', 'p1', 'p0']) password(id, pass)
+  await persist(db)
+  for (const id of ['admin', 'p2', 'p1', 'p0']) await password(id, pass)
   const { server } = await import('./server.js')
   t.after(() => server.close())
   if (!server.listening) await once(server, 'listening')
@@ -135,9 +145,9 @@ test('Prijelaz postojeće baze, privatni nadimci, prijava i opoziv pristupa prek
   await worker(login(db.people[0].email), 401)
   await edit(admin, db.people[2], 'uprava92')
   await director(login('UPRAVA92'))
-  const original = loadState()
+  const original = await loadState()
   for (const alias of ['AdMiN', 'a@b.hr', 'ab', '', 'a b']) await edit(director, db.people[0], alias, 400)
-  assert.deepEqual(loadState(), original)
+  assert.deepEqual(await loadState(), original)
   const updated = await edit(director, { ...db.people[0], email: '' }, 'Žica-83')
   assert.equal(updated.loginNames.p0, 'Žica-83')
   await edit(admin, db.people[1], 'žICA-83', 400)
@@ -148,7 +158,7 @@ test('Prijelaz postojeće baze, privatni nadimci, prijava i opoziv pristupa prek
   const theirs = await lead(login('Tim.38'))
   assert.ok(!JSON.stringify(theirs).includes('Žica-83'))
   assert.ok(!JSON.stringify(mine).includes('Tim.38'))
-  assert.ok(!JSON.stringify(loadState()).includes('Žica-83'))
+  assert.ok(!JSON.stringify(await loadState()).includes('Žica-83'))
   await edit(worker, db.people[0], 'Promjena', 403)
   await post(lead, 'access', { id: 'p0', nickname: 'Promjena', password: secret() }, 403)
   await post(worker, 'retire', { id: 'p1', confirm: 'yes' }, 403)
@@ -158,19 +168,19 @@ test('Prijelaz postojeće baze, privatni nadimci, prijava i opoziv pristupa prek
   await worker(login('radnik.9'))
   await other(login('radnik.9'))
   const { saveFinance, loadFinance } = await import('./fin-store.js')
-  saveFinance(
+  await saveFinance(
     { uid: 'p2', owner: 'p2' },
-    { actor: 'p2', version: loadFinance().revision, action: 'grant', id: 'p1', access: 'read' },
+    { actor: 'p2', version: (await loadFinance()).revision, action: 'grant', id: 'p1', access: 'read' },
   )
   await lead(null, 200, '/fin')
   await post(director, 'retire', { id: 'p1', confirm: 'yes', replacement: 'p2' })
   await lead(null, 401, '/fin')
-  assert.ok(!loadFinance().grants.some((g) => g.id === 'p1'))
-  sql('INSERT INTO subscriptions VALUES(?,?,?,?)').run('local-test', 'p0', '{}', 'missing')
+  assert.ok(!(await loadFinance()).grants.some((g) => g.id === 'p1'))
+  await sql('INSERT INTO subscriptions VALUES(?,?,?,?)').run('local-test', 'p0', '{}', 'missing')
   const removed = await post(admin, 'retire', { id: 'p0', confirm: 'yes' })
   assert.ok(!removed.loginNames.p0)
   assert.ok(!removed.accounts.includes('p0'))
-  assert.equal(sql('SELECT count(*) n FROM subscriptions WHERE uid=?').get('p0').n, 0)
+  assert.equal((await sql('SELECT count(*) n FROM subscriptions WHERE uid=?').get('p0')).n, 0)
   for (const b of [worker, other]) {
     assert.deepEqual(await b(), { login: true })
     await b(null, 401, '/sync')

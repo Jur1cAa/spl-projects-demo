@@ -10,6 +10,7 @@ import { DatabaseSync,backup } from 'node:sqlite'
 import { createReadStream, unlinkSync } from 'node:fs'
 import { pipeline } from 'node:stream/promises'
 import { randomUUID } from 'node:crypto'
+if (process.env.DATABASE_URL) throw Error('Ovaj alat je namijenjen samo SQLite bazama. Za PostgreSQL koristi pg_dump.')
 const dest = '/tmp/' + randomUUID() + '.sqlite'
 const db = new DatabaseSync('/data/portal.sqlite',{readOnly:true})
 try {

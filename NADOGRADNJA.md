@@ -2,12 +2,7 @@
 
 ## Prije nadogradnje na Renderu
 
-1. Provjerite možete li se prijaviti kao `admin`. Taj račun ostaje isti. Nakon nadogradnje prvo se prijavite kao administrator i dodijelite nadimak direktoru. Direktor zatim može dodijeliti nadimke ostalim zaposlenicima.
-2. Prije promjena u GitHubu napravite provjerenu sigurnosnu kopiju postojeće SQLite baze s privitcima. Spremite je zaštićeno izvan servisa. Automatski deploy može početi odmah nakon commita. Ako baza nije na trajnom disku, prvo sačuvajte podatke. Promjena diska ili ponovno pokretanje može učiniti dosadašnju bazu nedostupnom.
-3. Na postojećem Render Web Serviceu zadržite isti disk i njegovu putanju. Zadana Docker konfiguracija koristi `/data/portal.sqlite` na trajnom disku montiranom na `/data`. Ako ste promijenili `SPL_DATA`, zadržite dosadašnju vrijednost i provjerite da je unutar trajnog diska. Nema novih obveznih varijabli.
-4. Raspakirajte ZIP i prenesite sadržaj u postojeći repozitorij na granu koju Render prati. Sačuvajte strukturu mape `public`. U korijenu ostaju `Dockerfile`, `package.json`, `server.js` i ostale datoteke. Nemojte prenositi bazu ili `.env`. Prije commita usporedite eventualne vlastite izmjene na poslužitelju s ovom inačicom.
-5. Kod postojećeg Docker servisa ostavite Docker Command prazan. Ako automatsko postavljanje nije uključeno, odaberite **Manual Deploy → Deploy latest commit**. Za Oracle Cloud slijedite [ORACLE.md](ORACLE.md).
-6. Nakon pokretanja provjerite ima li u portalu prethodnih zaposlenika i sati. Ako se prikaže prazna baza, zaustavite unos i provjerite disk i putanju. Ponovno učitajte portal na uređajima kako bi se učitalo novo sučelje.
+Prije bilo kakvog restarta ili promjene u repozitoriju slijedite [upute za kopiju i prijenos u Neon](RENDER-NEON.md). Na Renderu je obvezan `DATABASE_URL`. Nakon prijenosa sa stare inačice bez nadimaka prijavite se kao administrator i dodijelite nadimak direktoru. Za Oracle Compose vrijede [zasebne upute](ORACLE.md).
 
 ## Dodjela nadimaka
 

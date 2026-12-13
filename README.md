@@ -4,7 +4,7 @@ Portal objedinjuje osobni raspored, šihtaricu, gradilišta, vozila, zahtjeve i 
 
 **Za Oracle Cloud slijedite [ORACLE.md](ORACLE.md).** Instalacija za tvrtku pokreće portal s praznom bazom i generira jednokratnu početnu lozinku. Aplikaciju možete instalirati na mobitel pri prijavi ili pod **Moj račun → Instaliraj aplikaciju**.
 
-Za postojeći servis na Renderu slijedite [upute za nadogradnju](NADOGRADNJA.md).
+**Render i Neon** · [Prvo sačuvajte podatke pa pokrenite prijenos](RENDER-NEON.md). Na Renderu je obvezan `DATABASE_URL`. Prije kopije nemojte mijenjati servis ni GitHub granu povezanu s automatskom objavom.
 
 ## Lokalna provjera Financija
 
@@ -18,12 +18,12 @@ Potreban je Node.js 22.13 ili noviji. Provjera je provedena uz Node.js 24.22.3 i
 
 1. U raspakiranoj mapi pokrenite `npm ci`.
 2. Za provjeru pokrenite `npm test`.
-3. Naredba `npm start` otvara portal s praznom bazom. Naredba `npm run preview` pokreće oglednu verziju s izmišljenim podacima u zasebnoj bazi.
+3. Naredba `npm start` otvara postojeću bazu. U lokalnom razvoju bez `DATABASE_URL` pri prvom pokretanju priprema lokalnu SQLite datoteku. Naredba `npm run preview` pokreće oglednu verziju s izmišljenim podacima u zasebnoj bazi.
 4. Otvorite [portal na ovom računalu](http://127.0.0.1:3000/). Za druge uređaje potreban je poslužitelj kojem korisnici imaju pristup i HTTPS.
 
 ## Prva prijava i računi
 
-- Glavni račun je `admin`. Za Oracle Cloud početnu lozinku ispisuje `setup.sh`. Samo za lokalni razvoj bez zadane lozinke vrijedi `admin`. Promjena je obvezna prije pristupa bilo kojem modulu. Prije prvog pokretanja za stvarne korisnike postavite jedinstvenu početnu lozinku kroz varijablu okruženja `SPL_INITIAL_PASSWORD`. Lozinku promijenite prije otvaranja pristupa mreži.
+- Glavni račun je `admin`. Za Oracle Cloud početnu lozinku ispisuje `setup.sh`. Samo za lokalni razvoj bez zadane lozinke vrijedi `admin`. Promjena je obvezna prije pristupa bilo kojem modulu. Samo za prvu praznu instalaciju postavite jedinstvenu početnu lozinku kroz varijablu okruženja `SPL_INITIAL_PASSWORD`. Lozinku promijenite prije otvaranja pristupa mreži.
 - U **Zaposlenici** direktor ili administrator upisuje nadimak pri dodavanju zaposlenika. E-pošta je neobavezna i služi za kontakt. Nakon spremanja ključem postavite privremenu lozinku. Zaposlenik se prijavljuje nadimkom i lozinkom. Pri prvoj prijavi mijenja privremenu lozinku. Za direktorske račune lozinku postavlja administrator.
 - Nadimak vidi zaposlenik u **Moj račun**. Urediti ga mogu samo direktor i administrator. Nadimak se ne prikazuje u imeniku kontakata, rasporedu ili izvještajima. Olovkom uredite nadimak bez promjene lozinke. Promjena već dodijeljenog nadimka drugoj osobi odjavljuje je sa svih uređaja.
 - U **Zaposlenici → olovka → Ukloni zaposlenika** potvrdite odlazak. Odrađeni sati i povijesni zapisi ostaju. Ključem se pristup može i privremeno onemogućiti bez uklanjanja iz ekipe.
@@ -69,7 +69,9 @@ Izvan stranice šalje se samo općenita obavijest. Sadržaj je dostupan nakon pr
 
 ## Pohrana i održavanje
 
-Poslužitelj sprema zajedničke podatke u SQLite. Zadane mape su `portal-data` i `preview-data`. Varijabla `SPL_DATA` mijenja putanju. Svaki način rada treba vlastitu mapu. Baza također sadrži datoteke, privatni VAPID ključ i sažetke lozinki. Čuvajte je na trajnom zaštićenom disku izvan mape `public`. Za sigurnosnu kopiju upotrijebite SQLite backup ili nakon urednog zaustavljanja kopirajte cijelu mapu. Prije stvarne uporabe provjerite obnavljanje kopija i prava pristupa.
+Na Renderu sve poslovne podatke, privitke, ključeve i korisnike trajno čuva PostgreSQL na Neonu. Poslužitelj se spaja preko `DATABASE_URL`, bez zamjenske lokalne baze. [Detaljne upute](RENDER-NEON.md).
+
+Lokalni razvoj i Oracle Compose bez `DATABASE_URL` koriste SQLite. U produkciji izvan Rendera taj način rada treba izričito uključiti s `SPL_STORAGE=sqlite`. Priloženi Compose već ima tu postavku. Zadane mape su `portal-data` i `preview-data`. Varijabla `SPL_DATA` mijenja putanju. Svaki način rada treba vlastitu mapu. Baza također sadrži datoteke, privatni VAPID ključ i sažetke lozinki. Čuvajte je na trajnom zaštićenom disku izvan mape `public`. Za sigurnosnu kopiju upotrijebite SQLite backup ili nakon urednog zaustavljanja kopirajte cijelu mapu. Prije stvarne uporabe provjerite obnavljanje kopija i prava pristupa.
 
 Poslužitelj koristi `HOST` i `PORT`. Zadane vrijednosti su `127.0.0.1` i `3000`. Za HTTPS koristite pouzdani obrnuti proxy koji prosljeđuje protokol u zaglavlju `X-Forwarded-Proto` i prihvaća prijenose do 20 MB. Za kontakt push usluge postavite `SPL_PUSH_CONTACT` na valjani HTTPS URL ili mailto adresu.
 

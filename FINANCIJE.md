@@ -32,7 +32,7 @@ Podaci su uspoređeni s [javnim predlošcima ponuda INV24](https://www.inv24.hr/
 
 ## Pristup i zaštita dokumenata
 
-Direktor upravlja financijama i dodjelom pristupa. Administrator i voditelji imaju financijski pristup samo izričitom dodjelom. Radnici ga nemaju. Poslužitelj provjerava korisnika, ovlasti i verziju podataka. Zaključene dokumente i dnevnik promjena dodatno štite pravila u SQLite bazi.
+Direktor upravlja financijama i dodjelom pristupa. Administrator i voditelji imaju financijski pristup samo izričitom dodjelom. Radnici ga nemaju. Poslužitelj provjerava korisnika, ovlasti i verziju podataka. Zaključene dokumente i dnevnik promjena dodatno štite pravila u PostgreSQL bazi ili u lokalnom SQLite načinu rada.
 
 ## Provjera
 

@@ -357,6 +357,16 @@ test('HTML kodira uneseni tekst, skupni izvoz proizvodi stvarni ZIP', async () =
   assert.equal(Object.keys(unzipSync(batch.content)).length, 2)
 })
 test('SQLite transakcije, zastarjeli zahtjevi, zaštita izvornika i lanac dnevnika', async () => {
+  // Testovi i ogledni podaci nikad ne otvaraju produkcijsku bazu.
+  for (const key of [
+    'DATABASE_URL',
+    'RENDER',
+    'RENDER_SERVICE_ID',
+    'SPL_PUSH_CONTACT',
+    'SPL_INITIAL_PASSWORD',
+  ])
+    delete process.env[key]
+  process.env.NODE_ENV = 'test'
   process.env.SPL_DATA = mkdtempSync(join(tmpdir(), 'spl-sql-'))
   const { DatabaseSync } = await import('node:sqlite')
   const legacy = new DatabaseSync(join(process.env.SPL_DATA, 'portal.sqlite'))
@@ -369,38 +379,41 @@ test('SQLite transakcije, zastarjeli zahtjevi, zaštita izvornika i lanac dnevni
   legacy.prepare('INSERT INTO uploads VALUES(?,?)').run('prior', Buffer.from('test'))
   legacy.close()
   const { sql, loadState, getFile } = await import('./storage.js')
-  assert.deepEqual(loadState(), original)
-  assert.equal(Buffer.from(getFile('prior')).toString(), 'test')
+  assert.deepEqual(await loadState(), original)
+  assert.equal(Buffer.from(await getFile('prior')).toString(), 'test')
   const { loadFinance, saveFinance, openFinance } = await import('./fin-store.js')
 
   const actor = 'p2',
     s = { owner: actor, uid: actor },
-    save = (action, data) => saveFinance(s, { actor, version: loadFinance().revision, action, ...data })
-  assert.throws(() => openFinance({ ...s, owner: 'admin' }))
-  assert.throws(() => openFinance({ ...s, temporary: true }))
-  assert.throws(() => save('partner', { actor: 'p1' }))
-  const id = save('partner', { role: 'Oboje', name: 'Klijent' }).result.id
-  const draft = save('draft', {
-    kind: 'invoice',
-    partnerId: id,
-    method,
-    date: today(),
-    due: today(),
-    delivery: today(),
-    time: '16:00',
-    operator: 'Direktor',
-    rows: [item()],
-  }).result.id
-  const stale = loadFinance().revision
-  const d = save('issue', { id: draft })
-  assert.throws(() => save('issue', { id: draft, version: stale }), { status: 409 })
-  assert.throws(() => save('issue', { id: draft }))
-  assert.throws(() => save('archive', { ids: [draft, 'x'], archived: true }))
-  assert.equal(loadFinance().docs[0].archived, false)
-  assert.equal(sql('SELECT count(*) n FROM fin_issued').get().n, 1)
-  assert.throws(() => sql('DELETE FROM fin_issued').run())
-  assert.throws(() => sql("UPDATE fin_issued SET number='X'").run())
-  assert.throws(() => sql('DELETE FROM fin_log').run())
+    save = async (action, data) =>
+      saveFinance(s, { actor, version: (await loadFinance()).revision, action, ...data })
+  await assert.rejects(() => openFinance({ ...s, owner: 'admin' }))
+  await assert.rejects(() => openFinance({ ...s, temporary: true }))
+  await assert.rejects(() => save('partner', { actor: 'p1' }))
+  const id = (await save('partner', { role: 'Oboje', name: 'Klijent' })).result.id
+  const draft = (
+    await save('draft', {
+      kind: 'invoice',
+      partnerId: id,
+      method,
+      date: today(),
+      due: today(),
+      delivery: today(),
+      time: '16:00',
+      operator: 'Direktor',
+      rows: [item()],
+    })
+  ).result.id
+  const stale = (await loadFinance()).revision
+  const d = await save('issue', { id: draft })
+  await assert.rejects(() => save('issue', { id: draft, version: stale }), { status: 409 })
+  await assert.rejects(() => save('issue', { id: draft }))
+  await assert.rejects(() => save('archive', { ids: [draft, 'x'], archived: true }))
+  assert.equal((await loadFinance()).docs[0].archived, false)
+  assert.equal((await sql('SELECT count(*) n FROM fin_issued').get()).n, 1)
+  await assert.rejects(() => sql('DELETE FROM fin_issued').run())
+  await assert.rejects(() => sql("UPDATE fin_issued SET number='X'").run())
+  await assert.rejects(() => sql('DELETE FROM fin_log').run())
   let prev = ''
   for (const row of d.events.reverse()) {
     assert.equal(row.prev, prev)
@@ -408,6 +421,6 @@ test('SQLite transakcije, zastarjeli zahtjevi, zaštita izvornika i lanac dnevni
     assert.equal(row.checksum, hash([stamp, owner, actor, name, action, target, number, digest, prev]))
     prev = row.checksum
   }
-  assert.deepEqual(loadState(), original)
-  assert.equal(sql('PRAGMA integrity_check').get().integrity_check, 'ok')
+  assert.deepEqual(await loadState(), original)
+  assert.equal((await sql('PRAGMA integrity_check').get()).integrity_check, 'ok')
 })

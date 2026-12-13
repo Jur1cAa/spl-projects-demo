@@ -7,6 +7,7 @@ services:
     init: true
     shm_size: 256mb
     environment:
+      SPL_STORAGE: sqlite
       SPL_INITIAL_PASSWORD: ${SPL_INITIAL_PASSWORD:?Prvo pokreni setup.sh}
       SPL_PUSH_CONTACT: mailto:${SPL_EMAIL:?Nedostaje e-posta}
     volumes:

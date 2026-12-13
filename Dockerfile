@@ -11,5 +11,5 @@ RUN --mount=type=secret,id=build_ca \
     mkdir -p /data && chown node:node /data && chmod 700 /data
 USER node
 EXPOSE 3000
-HEALTHCHECK --interval=30s --timeout=6s --start-period=12s --retries=3 CMD ["node","-e","fetch('http://127.0.0.1:3000/api').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+HEALTHCHECK --interval=30s --timeout=6s --start-period=12s --retries=3 CMD ["node","-e","fetch('http://127.0.0.1:3000/livez').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
 CMD ["node", "server.js"]

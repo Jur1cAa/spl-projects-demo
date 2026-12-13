@@ -1,5 +1,6 @@
 import { financeHttp, financeRole, revokeFinance } from './fin-store.js'
 import http from 'node:http'
+import { render } from './database.js'
 import { readFileSync, existsSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { extname } from 'node:path'
@@ -7,6 +8,7 @@ import { change, view, Issue } from './model.js'
 import { today } from './public/calendar.js'
 import {
   loadState,
+  health,
   persist,
   session,
   authenticate,
@@ -108,90 +110,89 @@ function canDownload(db, s) {
       (s.uid === 'admin' || (db.sample && db.people.some((p) => p.id === s.uid && p.role === 'director'))),
   )
 }
-function payload(db, s) {
+async function payload(db, s) {
   if (!s) return { login: true }
   if (s.temporary) return { temporary: true, temporaryId: s.uid }
   const out = view(db, s.uid)
   return {
     ...out,
-    nickname: s.owner === s.uid ? nickname(s.uid) : '',
-    ...(out.director ? { loginNames: nicknameList() } : {}),
-    financeAccess: financeRole(db, s),
+    nickname: s.owner === s.uid ? await nickname(s.uid) : '',
+    ...(out.director ? { loginNames: await nicknameList() } : {}),
+    financeAccess: await financeRole(db, s),
     today: today(),
     publicKey,
-    subscribed: subscribed(s),
+    subscribed: await subscribed(s),
     download: canDownload(db, s) && existsSync('public/' + source),
     profiles: db.sample && s.owner === 'admin' ? db.people : [],
-    accounts: out.director ? accountList() : [],
+    accounts: out.director ? await accountList() : [],
     preview: db.sample && s.owner === 'admin',
     acting: s.owner !== s.uid,
   }
 }
-function api(req, res, s, data, blob) {
-  const db = loadState()
+async function api(req, res, s, data, blob, notify) {
+  const db = await loadState()
   if (!data) return payload(db, s)
   if (data.action === 'logout') {
-    logout(req, res, s)
+    await logout(req, res, s)
     return { login: true }
   }
   if (data.action === 'login') {
-    const uid = authenticate(db, data.username, data.password)
-    logout(req, res, s)
-    return payload(db, signIn(req, res, uid))
+    const uid = await authenticate(db, data.username, data.password)
+    await logout(req, res, s)
+    return payload(db, await signIn(req, res, uid))
   }
   if (data.action === 'password') {
     if (!s || s.uid !== data.actor) throw new Issue('Prijavi se ponovno.', 401)
     allow(s.uid === s.owner)
-    if (!s.temporary) verifyCurrent(s.uid, data.current)
-    password(s.uid, data.password)
-    return payload(db, signIn(req, res, s.uid))
+    if (!s.temporary) await verifyCurrent(s.uid, data.current)
+    await password(s.uid, data.password)
+    return payload(db, await signIn(req, res, s.uid))
   }
   requireAuth(s)
   if (s.uid !== data.actor) throw new Issue('Račun se promijenio. Osvježi prikaz.', 409)
   const { action, id } = data
-  if (action === 'preview') previewAs(db, s, id)
-  else if (action === 'subscribe') subscribe(s, data.sub)
+  if (action === 'preview') await previewAs(db, s, id)
+  else if (action === 'subscribe') await subscribe(s, data.sub)
   else if (action === 'access') {
     const user = db.people.find((p) => p.id === id)
     const { director } = view(db, s.uid)
     allow(director && user && id !== s.uid && (s.uid === 'admin' || user.role !== 'director'))
     if (db.revision !== data.revision) throw new Issue('Podaci su promijenjeni. Osvježi prikaz.', 409)
     if (data.disable) {
-      disable(id)
-      revokeFinance(id, db, s)
+      await disable(id)
+      await revokeFinance(id, db, s)
     } else {
-      if (data.nickname !== undefined) setNickname(id, data.nickname)
-      if (!nickname(id)) throw new Issue('Prvo upiši nadimak zaposlenika.')
-      password(id, data.password, true)
+      if (data.nickname !== undefined) await setNickname(id, data.nickname)
+      if (!(await nickname(id))) throw new Issue('Prvo upiši nadimak zaposlenika.')
+      await password(id, data.password, true)
     }
     db.revision++
-    persist(db)
+    await persist(db)
   } else {
     const before = action === 'person' ? db.people.find((p) => p.id === id)?.role : null
     const events = change(db, s.uid, data, today(), blob?.meta)
-    if (blob) putFile(blob.meta.id, blob.buf)
-    if (action === 'removeFile') removeFile(id)
+    if (blob) await putFile(blob.meta.id, blob.buf)
+    if (action === 'removeFile') await removeFile(id)
     if (action === 'person') {
       // Promjena podataka i dodjela jedinstvenog nadimka prolaze ili padaju zajedno.
       const target = id || db.people.at(-1).id
-      const old = nickname(target)
+      const old = await nickname(target)
       if (!old || data.nickname !== undefined) {
-        setNickname(target, data.nickname)
-        if (old && old !== nickname(target) && target !== s.uid) revoke(target)
+        await setNickname(target, data.nickname)
+        if (old && old !== (await nickname(target)) && target !== s.uid) await revoke(target)
       }
     }
     if (action === 'retire') {
-      disable(id)
-      forgetNickname(id)
-      revokeFinance(id, db, s)
+      await disable(id)
+      await forgetNickname(id)
+      await revokeFinance(id, db, s)
     }
     if (before && before !== data.role) {
-      revoke(id)
-      revokeFinance(id, db, s)
+      await revoke(id)
+      await revokeFinance(id, db, s)
     }
-    persist(db)
-    for (const to of new Set(events.map((a) => a.to)))
-      setImmediate(() => publish(to).catch(() => console.warn('Neuspjela push obavijest.')))
+    await persist(db)
+    for (const event of events) notify.add(event.to)
   }
   return payload(db, s)
 }
@@ -212,7 +213,7 @@ export const server = http
     try {
       const path = req.url.split('?')[0]
       if (path === '/fin' || path.startsWith('/fin/')) {
-        const account = session(req)
+        const account = await session(req)
         requireAuth(account)
         return await financeHttp(req, res, path, account, { body, validateFile, send })
       }
@@ -220,7 +221,7 @@ export const server = http
         allow(!['cross-site', 'same-site'].includes(req.headers['sec-fetch-site']))
         let data, blob
         if (path === '/upload') {
-          requireAuth(session(req))
+          requireAuth(await session(req))
           const buf = await body(req, 20 * 1024 * 1024)
           blob = { buf, meta: validateFile(req, buf) }
           data = { action: 'upload', site: blob.meta.site, actor: req.headers['x-actor'] }
@@ -234,22 +235,37 @@ export const server = http
           }
           if (!data || typeof data.action !== 'string') throw new Issue('Neispravan zahtjev.')
           if (data.action === 'testPush') {
-            const s = session(req)
+            const s = await session(req)
             requireAuth(s)
-            allow(s.uid === data.actor && s.owner === s.uid && subscribed(s))
+            allow(s.uid === data.actor && s.owner === s.uid && (await subscribed(s)))
             if (!(await publish(s.uid, s.key)))
               throw new Issue('Push usluga nije potvrdila slanje. Provjeri dozvole i pretplatu.')
             return send({ ok: true })
           }
         } else throw new Issue('Nije pronađeno.', 404)
-        return send(transaction(() => api(req, res, session(req), data, blob)))
+        const notify = new Set()
+        const result = await transaction(async () => api(req, res, await session(req), data, blob, notify))
+        for (const to of notify) publish(to).catch(() => console.warn('Neuspjela push obavijest.'))
+        return send(result)
       }
       if (req.method !== 'GET' && req.method !== 'HEAD') throw new Issue('Nepoznata metoda.', 405)
-      if (path === '/api') return send(payload(loadState(), session(req)))
+      // Često Renderovo ispitivanje rada procesa ne bi trebalo održavati Neon stalno budnim.
+      if (path === '/livez') return send({ ok: true })
+      if (path === '/healthz') {
+        const ok = await health().catch(() => false)
+        return send({ ok }, ok ? 200 : 503)
+      }
+      if (path === '/api')
+        return send(
+          await transaction(async () => {
+            const current = await session(req)
+            return current ? payload(await loadState(), current) : { login: true }
+          }, false),
+        )
       if (path === '/sync') {
-        const s = session(req)
+        const s = await session(req)
         requireAuth(s)
-        const db = loadState()
+        const db = await loadState()
         return send({
           revision: db.revision,
           uid: s.uid,
@@ -258,11 +274,11 @@ export const server = http
         })
       }
       if (path.startsWith('/file/')) {
-        const s = session(req)
+        const s = await session(req)
         requireAuth(s)
-        const file = view(loadState(), s.uid).files.find((f) => f.id === path.slice(6))
+        const file = view(await loadState(), s.uid).files.find((f) => f.id === path.slice(6))
         allow(file)
-        const content = getFile(file.id)
+        const content = await getFile(file.id)
         if (!content) throw new Issue('Nije pronađeno.', 404)
         const disp = file.kind === 'photo' ? 'inline' : 'attachment'
         res.writeHead(200, {
@@ -276,8 +292,8 @@ export const server = http
       }
       const asset = path === '/' ? 'index.html' : path.slice(1)
       if (extname(asset) === '.zip') {
-        const s = session(req)
-        allow(asset === source && canDownload(loadState(), s))
+        const s = await session(req)
+        allow(asset === source && canDownload(await loadState(), s))
         res.setHeader('Content-Disposition', 'attachment; filename="SPL-Projects-Update.zip"')
       }
       if (
@@ -290,10 +306,13 @@ export const server = http
       res.writeHead(200, { 'Content-Type': mime[extname(asset)], 'Content-Length': file.length })
       res.end(file)
     } catch (e) {
-      if (!(e instanceof Issue)) console.error(e)
+      res.removeHeader('Set-Cookie')
+      if (!(e instanceof Issue)) {
+        console.error('Pogreška pri obradi zahtjeva.', /^[A-Z0-9_]{2,36}$/.test(e?.code) ? e.code : '')
+      }
       send({ error: e instanceof Issue ? e.message : 'Spremanje nije uspjelo.' }, e.status || 500)
     }
   })
-  .listen(Number(process.env.PORT || 3000), process.env.HOST || '127.0.0.1', () =>
+  .listen(Number(process.env.PORT || 3000), process.env.HOST || (render ? '0.0.0.0' : '127.0.0.1'), () =>
     console.log('SPL Projects • Portal'),
   )

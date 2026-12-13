@@ -4,6 +4,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { today, add } from './public/calendar.js'
 import { asText, terms } from './public/money.js'
+// Testovi i ogledni podaci nikad ne otvaraju produkcijsku bazu.
+for (const key of ['DATABASE_URL', 'RENDER', 'RENDER_SERVICE_ID', 'SPL_PUSH_CONTACT', 'SPL_INITIAL_PASSWORD'])
+  delete process.env[key]
+process.env.NODE_ENV = 'test'
 process.env.SPL_DATA = mkdtempSync(join(tmpdir(), 'spl-fin-demo-'))
 process.env.HOST = '127.0.0.1'
 process.env.PORT ||= '3051'
@@ -12,13 +16,14 @@ const { password, setNickname } = await import('./storage.js')
 const { saveFinance, loadFinance } = await import('./fin-store.js')
 const now = today()
 const session = { uid: 'p2', owner: 'p2' }
-const act = (action, data) =>
-  saveFinance(session, { ...data, actor: 'p2', version: loadFinance().revision, action }).result.id
+const act = async (action, data) =>
+  (await saveFinance(session, { ...data, actor: 'p2', version: (await loadFinance()).revision, action }))
+    .result.id
 const method = terms[0]
-setNickname('p2', 'petra.maric')
-password('p2', 'Primjer2026!')
-const client = (name, email, role = 'Klijent') =>
-  act('partner', {
+await setNickname('p2', 'petra.maric')
+await password('p2', 'Primjer2026!')
+const client = async (name, email, role = 'Klijent') =>
+  await act('partner', {
     name,
     role,
     email: email + '@firma.example',
@@ -27,12 +32,12 @@ const client = (name, email, role = 'Klijent') =>
     zip: '10000',
   })
 const clients = [
-  client('Volt Gradnja d.o.o.', 'volt'),
-  client('Sjever Test d.o.o.', 'sjever'),
-  client('Studio Iskra d.o.o.', 'iskra'),
+  await client('Volt Gradnja d.o.o.', 'volt'),
+  await client('Sjever Test d.o.o.', 'sjever'),
+  await client('Studio Iskra d.o.o.', 'iskra'),
 ]
-const supplier = client('Mreža Primjer d.o.o.', 'mreza', 'Dobavljač')
-const sku = act('item', {
+const supplier = await client('Mreža Primjer d.o.o.', 'mreza', 'Dobavljač')
+const sku = await act('item', {
   code: 'M-012',
   type: 'Materijal',
   name: 'Utičnica sa zaštitom',
@@ -42,7 +47,7 @@ const sku = act('item', {
   tax: '25',
   kpd: '27.33.13',
 })
-act('item', {
+await act('item', {
   code: 'M-011',
   type: 'Materijal',
   name: 'Zidni prekidač',
@@ -52,7 +57,7 @@ act('item', {
   tax: '25',
   kpd: '27.33.11',
 })
-act('item', {
+await act('item', {
   code: 'U-101',
   type: 'Usluga',
   name: 'Elektroinstalacijski radovi',
@@ -67,7 +72,7 @@ for (const [i, price] of [7650, 11200, 9300, 14600, 10800, 5800, 2450, 1800].ent
   const index = i % 3,
     site = 's' + index
   if (i < 3) {
-    act('project', {
+    await act('project', {
       site,
       partner: clients[index],
       contract: [85000, 65000, 95000][i],
@@ -75,18 +80,18 @@ for (const [i, price] of [7650, 11200, 9300, 14600, 10800, 5800, 2450, 1800].ent
       rate: '36',
       kpd: '43.21.00',
     })
-    const id = act('work', {
+    const id = await act('work', {
       site,
       name: 'Razvod i spajanje instalacija',
       amount: [32500, 34200, 28600][i],
       kpd: '43.21.00',
       completed: true,
     })
-    act('workState', { id, state: 'approved' })
+    await act('workState', { id, state: 'approved' })
   }
   const date = add(now, [-154, -123, -93, -62, -35, -16, -7, 0][i])
   const due = i === 6 ? add(now, 4) : add(date, 14)
-  const id = act('draft', {
+  const id = await act('draft', {
     kind: 'invoice',
     partnerId: clients[index],
     site,
@@ -98,7 +103,7 @@ for (const [i, price] of [7650, 11200, 9300, 14600, 10800, 5800, 2450, 1800].ent
     operator: 'Petra Marić',
     model: 'HR00',
     reference: '2026-' + (i + 1),
-    emailText: loadFinance().settings.emailText,
+    emailText: (await loadFinance()).settings.emailText,
     rows: [
       {
         name: 'Izvedba električnih instalacija · faza ' + (i + 1),
@@ -110,16 +115,16 @@ for (const [i, price] of [7650, 11200, 9300, 14600, 10800, 5800, 2450, 1800].ent
       },
     ],
   })
-  act('issue', { id })
+  await act('issue', { id })
   template = id
   if (i < 6 || i === 7)
-    act('pay', {
+    await act('pay', {
       target: id,
       date: i === 5 ? now : date,
       amount: i === 5 ? '2000' : asText(price * 125),
       method,
     })
-  const cost = act('cost', {
+  const cost = await act('cost', {
     name: 'Materijal za instalacije',
     kind: 'in',
     supplier,
@@ -131,9 +136,10 @@ for (const [i, price] of [7650, 11200, 9300, 14600, 10800, 5800, 2450, 1800].ent
     date,
     due,
   })
-  if (i < 7) act('pay', { target: cost, date, amount: asText(loadFinance().costs[0].gross), method })
+  if (i < 7)
+    await act('pay', { target: cost, date, amount: asText((await loadFinance()).costs[0].gross), method })
 }
-act('work', {
+await act('work', {
   site: 's0',
   name: 'Dodatna rasvjeta na ulazu',
   vtr: true,
@@ -141,9 +147,9 @@ act('work', {
   kpd: '43.21.00',
   amount: 975,
 })
-act('order', { site: 's0', supplier, due: add(now, 3), items: [{ article: sku, qty: '30' }] })
-act('rule', { id: template, start: now, end: add(now, 365), freq: 'month' })
-act('draft', {
+await act('order', { site: 's0', supplier, due: add(now, 3), items: [{ article: sku, qty: '30' }] })
+await act('rule', { id: template, start: now, end: add(now, 365), freq: 'month' })
+await act('draft', {
   kind: 'offer',
   site: 's0',
   partnerId: clients[0],
@@ -165,6 +171,6 @@ act('draft', {
     },
   ],
 })
-console.log('Ogledni podaci · ' + process.env.SPL_DATA + ' · petra.maric / Primjer2026!')
+console.log('Ogledni podaci · ' + process.env.SPL_DATA)
 console.log('Lokalni pregled · http://127.0.0.1:' + process.env.PORT + '/')
 await import('./server.js')

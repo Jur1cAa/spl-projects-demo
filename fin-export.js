@@ -395,6 +395,8 @@ export async function exportFile(f, db, r, get) {
   if (docs.some((x) => !x)) throw new Issue('Dokument nije pronađen.')
   const files = {}
   for (const d of docs) {
+    const logo = d.company.logo ? await get(d.company.logo) : null
+    const logoData = () => logo
     const n =
       (d.kind === 'offer' && d.sample === false ? '' : 'TEST-') +
       (d.number || (d.kind === 'offer' ? 'Ponuda' : 'Nacrt')).replaceAll('/', '-') +
@@ -404,11 +406,11 @@ export async function exportFile(f, db, r, get) {
       d.id.slice(0, 8)
     const v =
       format === 'html'
-        ? html(d, get)
+        ? html(d, logoData)
         : format === 'pdf'
-          ? await pdf(html(d, get), d)
+          ? await pdf(html(d, logoData), d)
           : format === 'docx'
-            ? await word(d, get)
+            ? await word(d, logoData)
             : format === 'xlsx'
               ? await sheet(d)
               : prepare(d, f)

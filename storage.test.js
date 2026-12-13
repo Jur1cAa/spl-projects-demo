@@ -6,6 +6,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import webpush from 'web-push'
 
+// Testovi i ogledni podaci nikad ne otvaraju produkcijsku bazu.
+for (const key of ['DATABASE_URL', 'RENDER', 'RENDER_SERVICE_ID', 'SPL_PUSH_CONTACT', 'SPL_INITIAL_PASSWORD'])
+  delete process.env[key]
+process.env.NODE_ENV = 'test'
 process.env.SPL_DATA = mkdtempSync(join(tmpdir(), 'spl-tests-'))
 process.env.SPL_INITIAL_PASSWORD = 'admin'
 const storage = await import('./storage.js')
@@ -19,47 +23,47 @@ function browser() {
   }
   return { req, res }
 }
-test('Privremena prijava, promjena lozinke i opoziv sesija', () => {
-  const db = loadState()
+test('Privremena prijava, promjena lozinke i opoziv sesija', async () => {
+  const db = await loadState()
   assert.equal(db.people.length, 0)
   const { req, res } = browser()
-  signIn(req, res, authenticate(db, 'admin', 'admin'))
-  assert.equal(session(req).temporary, 1)
-  assert.throws(() => password('admin', 'admin'))
-  password('admin', 'Nova testna lozinka')
-  assert.equal(session(req), undefined)
-  assert.throws(() => authenticate(db, 'admin', 'admin'))
-  signIn(req, res, authenticate(db, 'admin', 'Nova testna lozinka'))
-  assert.equal(session(req).temporary, 0)
-  assert.throws(() => storage.previewAs(db, session(req), 'admin'))
-  logout(req, res, session(req))
-  assert.equal(session(req), null)
+  await signIn(req, res, await authenticate(db, 'admin', 'admin'))
+  assert.equal((await session(req)).temporary, 1)
+  await assert.rejects(async () => await password('admin', 'admin'))
+  await password('admin', 'Nova testna lozinka')
+  assert.equal(await session(req), undefined)
+  await assert.rejects(async () => await authenticate(db, 'admin', 'admin'))
+  await signIn(req, res, await authenticate(db, 'admin', 'Nova testna lozinka'))
+  assert.equal((await session(req)).temporary, 0)
+  await assert.rejects(async () => await storage.previewAs(db, await session(req), 'admin'))
+  await logout(req, res, await session(req))
+  assert.equal(await session(req), null)
 })
-test('Datoteka i njezin zapis poništavaju se zajedno pri pogrešci', () => {
-  assert.throws(() =>
-    storage.transaction(() => {
-      const db = loadState()
+test('Datoteka i njezin zapis poništavaju se zajedno pri pogrešci', async () => {
+  await assert.rejects(async () =>
+    storage.transaction(async () => {
+      const db = await loadState()
       db.files.push({ id: 'doc' })
-      storage.persist(db)
-      storage.putFile('doc', Buffer.from('abc'))
+      await storage.persist(db)
+      await storage.putFile('doc', Buffer.from('abc'))
       throw new Error('test')
     }),
   )
-  assert.equal(loadState().files.length, 0)
-  assert.equal(storage.getFile('doc'), undefined)
+  assert.equal((await loadState()).files.length, 0)
+  assert.equal(await storage.getFile('doc'), undefined)
 })
 test('Web Push priprema šifriranu obavijest samo za primatelja i briše isteklu pretplatu', async (t) => {
   const { req, res } = browser()
-  const s = signIn(req, res, 'admin')
+  const s = await signIn(req, res, 'admin')
   const key = createECDH('prime256v1')
   const keys = {
     auth: randomBytes(16).toString('base64url'),
     p256dh: key.generateKeys().toString('base64url'),
   }
-  assert.throws(() => subscribe(s, { endpoint: 'https://example.org/', keys }))
+  await assert.rejects(async () => await subscribe(s, { endpoint: 'https://example.org/', keys }))
   const target = { endpoint: 'https://fcm.googleapis.com/fcm/send/test', keys }
-  subscribe(s, target)
-  assert.equal(subscribed(s), true)
+  await subscribe(s, target)
+  assert.equal(await subscribed(s), true)
   // Provjera do granice transporta. Test ne kontaktira vanjske push poslužitelje.
   const send = t.mock.method(webpush, 'sendNotification', async (sub, text, config) => {
     const message = webpush.generateRequestDetails(sub, text, config)
@@ -79,25 +83,25 @@ test('Web Push priprema šifriranu obavijest samo za primatelja i briše isteklu
     throw Object.assign(new Error('Isteklo'), { statusCode: 410 })
   })
   assert.equal(await publish('admin'), false)
-  assert.equal(subscribed(s), false)
-  subscribe(s, target)
-  logout(req, res, s)
-  assert.equal(subscribed(s), false)
+  assert.equal(await subscribed(s), false)
+  await subscribe(s, target)
+  await logout(req, res, s)
+  assert.equal(await subscribed(s), false)
 })
 
-test('Promjena lozinke s pogrešnom trenutnom lozinkom ne prekida sesiju', () => {
+test('Promjena lozinke s pogrešnom trenutnom lozinkom ne prekida sesiju', async () => {
   const uid = 'admin'
   const { req, res } = browser()
-  password(uid, 'Privremena-1448', true)
-  signIn(req, res, uid)
-  assert.throws(() => password(uid, 'Privremena-1448'), /razlikovati/)
-  password(uid, 'Sljedeća-lozinka-1')
-  signIn(req, res, uid)
-  assert.throws(
-    () => authenticate(loadState(), uid, 'kriva-trenutna', true),
+  await password(uid, 'Privremena-1448', true)
+  await signIn(req, res, uid)
+  await assert.rejects(async () => await password(uid, 'Privremena-1448'), /razlikovati/)
+  await password(uid, 'Sljedeća-lozinka-1')
+  await signIn(req, res, uid)
+  await assert.rejects(
+    async () => await authenticate(await loadState(), uid, 'kriva-trenutna', true),
     (e) => e.status === 400,
   )
-  assert.equal(session(req).uid, uid)
-  assert.equal(session(req).temporary, 0)
-  logout(req, res, session(req))
+  assert.equal((await session(req)).uid, uid)
+  assert.equal((await session(req)).temporary, 0)
+  await logout(req, res, await session(req))
 })
