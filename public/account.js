@@ -50,7 +50,7 @@ export function profile(db, install = '') {
   return `<div class="person">${avatar(db.me)}<div class="flex"><strong>${esc(db.me.name)}</strong><small>${roleName(db.me)}</small></div></div>
  ${!db.acting && db.me.id !== 'admin' ? `<div class="nick-self"><small>Nadimak za prijavu</small><strong>${esc(db.nickname || 'Zatraži nadimak od uprave')}</strong></div>` : ''}
  <div class="actions">${db.acting ? btn('preview', 'Povratak na administratora', 'btn primary', 'admin') : btn('passwordDialog', icon('KeyRound', 16) + ' Lozinka', 'btn subtle')}${btn('logout', icon('LogOut', 16) + ' Odjava', 'btn subtle')}</div>
- ${db.director || db.lead ? btn('nav', icon('NotebookPen', 16) + ' Dnevnik', 'btn subtle', 'diary') : ''}${db.me.role === 'director' ? `<div class="actions">${btn('nav', 'Moj raspored', 'btn subtle', 'schedule')}${btn('nav', 'Moji sati', 'btn subtle', 'hours')}</div>` : ''}<div class="actions">${install}${db.download ? btn('downloadPanel', icon('Download', 16) + ' Preuzmi aplikaciju u ZIP-u', 'btn outline') : ''}</div>${list}`
+ ${db.director || db.lead ? btn('nav', icon('NotebookPen', 16) + (db.director ? ' Svi dnevnici' : ' Moj dnevnik'), 'btn subtle', 'diary') : ''}${db.me.role === 'director' ? `<div class="actions">${btn('nav', 'Moj raspored', 'btn subtle', 'schedule')}${btn('nav', 'Moji sati', 'btn subtle', 'hours')}</div>` : ''}<div class="actions">${install}${db.download ? btn('downloadPanel', icon('Download', 16) + ' Preuzmi aplikaciju u ZIP-u', 'btn outline') : ''}</div>${list}`
 }
 export function notices(db) {
   const enabled =

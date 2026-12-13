@@ -66,6 +66,7 @@ function available(db, day, site) {
   return options(db, day).filter((s) => (!site || site.id === s.id) && !used.has(s.id))
 }
 export function diaryPage(db, ui, site = null) {
+  if (!db.director && !db.lead) return ''
   const day = ui.day
   const records = db.diary
     .filter((r) => !site || r.site === site.id)
@@ -87,11 +88,14 @@ export function diaryPage(db, ui, site = null) {
     : ''
   const content = `<div class="vtr-list diary-view">${picker}${top}${list}${other}</div>`
   if (site) return content
-  return `<div class="heading"><h1>${db.director || db.lead ? 'Dnevnik rada' : 'Moj dnevnik'}</h1></div><div class="panel diary-main"><div class="inset">${content}</div></div>`
+  return `<div class="heading"><h1>${db.director ? 'Svi dnevnici' : 'Moj dnevnik'}</h1></div><div class="panel diary-main"><div class="inset">${content}</div></div>`
 }
 
 export function diaryEditor(db, ui, id, site) {
+  if (!db.director && !db.lead) return ['Pristup', empty('Nemaš pristup.')]
   const old = id ? find(db.diary, id) : null
+  if (id && (!old || old.author !== db.me.id || old.closed))
+    return ['Dnevnik', empty('Zapis nije dostupan za uređivanje.')]
   const choices = available(db, ui.day, site)
   if (!old && !choices.length) return ['Dnevnik', empty('Za ovaj dan već postoji zapis.')]
   const place =

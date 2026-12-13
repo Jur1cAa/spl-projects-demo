@@ -259,13 +259,18 @@ try {
   const employee = browser()
   await employee.activate('radnik1', temporary)
   const diaryEntry = (
-    await employee.post('diary', {
+    await director.post('diary', {
       site,
       day: date,
       description: 'Novi unos',
       rows: [{ name: 'Kabel', unit: 'm', amount: '100', type: 'material' }],
     })
   ).diary[0]
+  assert.deepEqual((await employee.request()).diary, [])
+  await assert.rejects(
+    employee.post('diary', { day: date, site, description: 'Nedopušteni unos', rows: [] }),
+    /403/,
+  )
   const newer = await upload('document', 'novi.pdf', file)
   const newLogo = await uploadLogo()
   const offer2 = (await offer()).result.id
@@ -342,7 +347,10 @@ try {
   assert(!f.docs.some((d) => d.id === extra))
   assert.match((await offer()).result.number, /^P-4\//)
   assert.deepEqual((await director.request()).diary[0], diaryEntry)
-  await employee.post('removeDiary', { id: diaryEntry.id })
+  assert.deepEqual((await admin.request()).diary[0], diaryEntry)
+  assert.deepEqual((await employee.request()).diary, [])
+  await assert.rejects(employee.post('removeDiary', { id: diaryEntry.id }), /403/)
+  await admin.post('removeDiary', { id: diaryEntry.id })
   assert(f.docs.some((d) => d.id === offer2))
   assert(f.entries.some((r) => r.id === record.result.id))
   assert.equal((await director.request()).people.length, 3)

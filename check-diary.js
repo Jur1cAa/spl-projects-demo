@@ -19,7 +19,33 @@ Object.assign(process.env, {
   SPL_INITIAL_PASSWORD: randomBytes(20).toString('hex'),
 })
 process.argv.push('--sample')
-const { password, setNickname } = await import('./storage.js')
+const { password, setNickname, loadState, persist } = await import('./storage.js')
+await password('admin', pass)
+const initial = await loadState()
+initial.sites[1].others = ['p4']
+initial.diary = [
+  {
+    id: 'old',
+    site: 's0',
+    day: today(),
+    author: 'p0',
+    stamp: new Date().toISOString(),
+    description: 'Sačuvani unos radnika',
+    rows: [],
+  },
+]
+initial.alerts.push({
+  id: 'stara',
+  to: 'p1',
+  text: 'Tuđi dnevnik',
+  page: 'sites',
+  site: 's0',
+  tab: 'diary',
+  entryId: 'old',
+  stamp: new Date().toISOString(),
+  read: false,
+})
+await persist(initial)
 for (const id of ['p0', 'p1', 'p2', 'p4']) {
   await password(id, pass, id === 'p0')
   await setNickname(id, 'proba' + id)
@@ -56,7 +82,7 @@ async function login(id, width = 382) {
   page.setDefaultTimeout(4000)
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(host)
-  await $('[name=username]').fill('proba' + id)
+  await $('[name=username]').fill(id === 'admin' ? 'admin' : 'proba' + id)
   await $('[name=password]').fill(pass)
   await $('form [type=submit]').click()
   if (id === 'p0') {
@@ -80,8 +106,45 @@ const fc = async (a, id) => {
   await $('button[data-f="' + a + '"]' + (id ? '[data-id="' + id + '"]' : '') + ':visible').click()
   await page.waitForSelector('#fin:not([aria-busy])')
 }
+async function denied(action, fields) {
+  const state = await api()
+  const res = await page.request.post(host + '/api', {
+    data: { action, actor: state.me.id, revision: state.revision, ...fields },
+  })
+  assert.equal(res.status(), 403)
+}
+async function openDiaries() {
+  await act('accounts')
+  await nav('diary')
+}
 try {
   await login('p0')
+  await shot('radnik')
+  assert.equal(await page.locator('[data-val=diary]').count(), 0)
+  await act('details', day)
+  assert.equal(await page.locator('[data-do=openDiary]').count(), 0)
+  await act('close')
+  await act('accounts')
+  assert.equal(await page.locator('[data-val=diary]').count(), 0)
+  await act('close')
+  assert.deepEqual((await api()).diary, [])
+  assert.deepEqual((await api()).diarySites, [])
+  const fields = { day, site: 's0', description: 'Pokušaj izmjene', rows: [] }
+  await denied('diary', fields)
+  await denied('diary', { ...fields, id: 'old' })
+  await denied('removeDiary', { id: 'old' })
+  await nav('requests')
+  await act('request', 'leave')
+  await press()
+  await act('removeRequest')
+  await press()
+  assert.equal((await api()).requests.length, 0)
+  console.log(
+    'Radnik · nema pristupa dnevniku ni preko API-ja, prijava s osam znakova, ista lozinka i zahtjev',
+  )
+  await login('p1')
+  assert(!(await api()).alerts.some((a) => a.id === 'stara'))
+  await act('accounts')
   await nav('diary')
   await act('diary')
   await field('site').selectOption('s0')
@@ -99,7 +162,7 @@ try {
   await press()
   assert.match(await $('.diary-card').innerText(), /100 m/)
   await page.waitForSelector('#toast:empty', { state: 'attached', timeout: 6000 })
-  await shot('radnik')
+  await shot('moj-dnevnik')
   const r = (await api()).diary[0]
   await act('diary', r.id)
   await field('description').fill('Izvedena instalacija u prizemlju.')
@@ -112,14 +175,6 @@ try {
   await press()
   await act('diaryDate', day)
   assert.equal((await api()).diary.length, 1)
-  await nav('requests')
-  await act('request', 'leave')
-  await press()
-  await act('removeRequest')
-  await press()
-  assert.equal((await api()).requests.length, 0)
-  console.log('Radnik · osam znakova, ista lozinka, dnevnik, izmjena i brisanje, zahtjev')
-  await login('p1')
   await nav('sites')
   await tab('diary')
   assert.match(await $('.diary-view').innerText(), /Štemanje kutija/)
@@ -203,15 +258,48 @@ try {
   await act('removeFault', fault)
   await press()
   assert(!(await api()).faults.some((x) => x.id === fault))
+  const firstLead = page
   await login('p4', 360)
   assert.equal((await api()).diary.length, 0)
   assert.equal((await api()).files.length, 0)
-  console.log('Voditelji · privatnost, dokumenti, narudžba, sati, ispomoć, direktor u ekipi i vozilo')
-  await login('p2', 1360)
+  await openDiaries()
+  await act('diary')
+  await field('site').selectOption('s1')
+  await field('description').fill('Drugi voditelj na istom gradilištu')
+  await press()
+  const other = (await api()).diary[0]
+  assert.equal(other.author, 'p4')
+  page = firstLead
+  const leadView = await api()
+  assert.deepEqual(
+    leadView.diary.map((d) => d.id),
+    [r.id],
+  )
+  assert(!leadView.alerts.some((a) => a.tab === 'diary' || a.page === 'diary'))
+  await denied('diary', { ...fields, site: 's1', id: other.id })
+  await denied('removeDiary', { id: other.id })
+  await page.reload()
+  await nav('sites')
+  await page.locator('[data-pick=siteId] select').selectOption('s1')
   await tab('diary')
+  assert.equal(await page.locator('.diary-card').count(), 0)
+  console.log(
+    'Voditelji · privatnost i brisanje na zajedničkom gradilištu, dokumenti, narudžba, sati, ispomoć i vozilo',
+  )
+  await login('admin', 390)
+  await openDiaries()
+  assert.equal(await page.locator('.diary-card').count(), 3)
+  assert.match(await $('.diary-view').innerText(), /Sačuvani unos radnika/)
+  await shot('administrator')
+  console.log('Administrator · svi dnevnici, uključujući postojeće zapise radnika')
+  await login('p2', 1360)
+  await openDiaries()
+  assert.equal(await page.locator('.diary-card').count(), 3)
   await shot('direktor')
-  assert.equal((await api()).diary[0].id, r.id)
-  await act('removeDiary')
+  await nav('sites')
+  await tab('diary')
+  assert.equal(await page.locator('.diary-card').count(), 2)
+  await act('removeDiary', r.id)
   await press()
   const partnerId = await fin('partner', { name: 'Probna tvrtka', role: 'Klijent' })
   const offer = () =>

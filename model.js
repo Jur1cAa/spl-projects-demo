@@ -112,6 +112,8 @@ function scope(db, uid) {
   const me = uid === admin.id ? admin : required(db.people, uid)
   const director = ['admin', 'director'].includes(me.role)
   const lead = me.role === 'lead'
+  // Zajedničko gradilište ne daje pristup dnevniku drugog voditelja.
+  const canReadDiary = (entry) => director || (lead && entry.author === uid)
   const manages = (id) =>
     director || (lead && db.sites.some((s) => s.id === id && !s.closed && managers(s).includes(uid)))
   const drives = (id) => director || (lead && db.vehicles.some((v) => v.id === id && v.driver === uid))
@@ -122,11 +124,11 @@ function scope(db, uid) {
         managers(s).includes(p.id) ||
         (p.role === 'worker' && s.team.includes(p.id)) ||
         (s.lead === uid && p.role === 'director')))
-  return { me, director, lead, manages, drives, canSchedule }
+  return { me, director, lead, manages, drives, canSchedule, canReadDiary }
 }
 
 export function view(db, uid, now = today()) {
-  const { me, director, lead, manages, drives, canSchedule } = scope(db, uid)
+  const { me, director, lead, manages, drives, canSchedule, canReadDiary } = scope(db, uid)
   const managed = db.sites.filter((s) => manages(s.id))
   // Pri odabiru ekipe ne otkrivaj podatke ni lokaciju drugih gradilišta.
   const candidates = new Set(
@@ -176,14 +178,14 @@ export function view(db, uid, now = today()) {
   const meetings = []
   const sites = new Map(db.sites.map((s) => [s.id, s]))
   const diary = (db.diary || [])
-    .filter((r) => r.author === uid || director || (r.site && manages(r.site)))
+    .filter(canReadDiary)
     .map((r) => ({
       ...r,
       siteName: sites.get(r.site)?.name || 'Bez gradilišta',
       closed: !!sites.get(r.site)?.closed,
     }))
   const diarySites = db.sites
-    .filter((s) => !s.closed && (manages(s.id) || s.team.includes(uid)))
+    .filter((s) => !s.closed && (manages(s.id) || (lead && s.team.includes(uid))))
     .map(({ id, name }) => ({ id, name }))
   const ownDays = new Map(shifts.filter((x) => x.person === uid).map((x) => [x.day, x.site]))
   for (const plan of db.plans || []) {
@@ -220,6 +222,8 @@ export function view(db, uid, now = today()) {
     .map(({ id, name, job }) => ({ id, name, job, former: true }))
   const allowedAlert = (a) =>
     a.to === uid &&
+    // Starije inačice slale su obavijesti i voditeljima istog gradilišta.
+    (director || (a.tab !== 'diary' && a.page !== 'diary')) &&
     (!a.invite || invites.some((i) => i.id === a.invite)) &&
     (!a.managerOnly || director) &&
     (!a.site || manages(a.site)) &&
@@ -291,8 +295,9 @@ function materialRows(rows, allowedUnits = units) {
 
 // Datoteke se provjeravaju pri prijenosu, a u modelu se čuvaju samo metapodaci.
 export function change(db, uid, data, now, upload = null) {
-  const { me, director, lead, manages, drives, canSchedule } = scope(db, uid)
+  const { me, director, lead, manages, drives, canSchedule, canReadDiary } = scope(db, uid)
   const { action, id } = data
+  if (action === 'diary' || action === 'removeDiary') permit(director || lead)
   const office = ['admin', ...db.people.filter((p) => p.role === 'director').map((p) => p.id)]
   const events = []
   const notify = (targets, text, page, extra = {}) => {
@@ -394,19 +399,12 @@ export function change(db, uid, data, now, upload = null) {
         )
         ;(db.diary ??= []).unshift(entry)
       }
-      if (location)
-        notify([...office, ...managers(location)], me.name + ' · Dnevnik · ' + dateLabel(date), 'sites', {
-          site: location.id,
-          tab: 'diary',
-          day: date,
-          entryId: entry.id,
-        })
-      else
-        notify(office, me.name + ' · Dnevnik · ' + dateLabel(date), 'diary', {
-          day: date,
-          entryId: entry.id,
-          managerOnly: true,
-        })
+      notify(office, me.name + ' · Dnevnik · ' + dateLabel(date), location ? 'sites' : 'diary', {
+        ...(location ? { site: location.id, tab: 'diary' } : {}),
+        day: date,
+        entryId: entry.id,
+        managerOnly: true,
+      })
       break
     }
     case 'removeDiary':
@@ -456,7 +454,7 @@ export function change(db, uid, data, now, upload = null) {
           order ? { site: entry.site, tab: 'materials' } : { group: entry.group },
         )
       } else if (key === 'faults') permit(drives(entry.vehicle))
-      else if (key === 'diary') permit(director || own || (entry.site && manages(entry.site)))
+      else if (key === 'diary') permit(canReadDiary(entry))
       else permit(manages(entry.site) && (director || own || key === 'vtrs'))
       db[key] = db[key].filter((x) => x !== entry)
       db.alerts = db.alerts.filter((x) => x.entryId !== id)

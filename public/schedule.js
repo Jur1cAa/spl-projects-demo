@@ -195,5 +195,5 @@ export function details(db, day) {
     ${detail('Datum', weekday(day) + ', ' + fmt(day))}${detail('Radno vrijeme', time(s))}${detail('Planirano', hours(s.planned ?? duration(s)))}
     ${detail('Evidentirano', s.worked === null ? 'Nije upisano' : hours(s.worked))}
     ${loc.note ? '<h4>Opće upute za dolazak</h4><p class="note">' + esc(loc.note) + '</p>' : ''}<h4>Voditelj gradilišta</h4>${contact(person(db, loc.lead))}
-    <div class="actions">${s.guest && !loc.closed && db.lead ? btn('ownGuestHours', 'Upiši svoje sate', 'btn primary', day) : ''}${btn('openDiary', icon('NotebookPen', 16) + ' Dnevnik', 'btn subtle', day)}${map(loc)}</div>`
+    <div class="actions">${s.guest && !loc.closed && db.lead ? btn('ownGuestHours', 'Upiši svoje sate', 'btn primary', day) : ''}${db.director || db.lead ? btn('openDiary', icon('NotebookPen', 16) + ' Dnevnik', 'btn subtle', day) : ''}${map(loc)}</div>`
 }

@@ -101,10 +101,10 @@ function render() {
     ? ['sites', 'vehicles', 'requests', 'staff', 'stats']
     : db.lead
       ? ['schedule', 'hours', 'sites', 'vehicles', 'requests']
-      : ['schedule', 'hours', 'diary', 'requests']
+      : ['schedule', 'hours', 'requests']
   if (db.financeAccess) items.push('finance')
   if (
-    ui.page !== 'diary' &&
+    !(ui.page === 'diary' && (db.director || db.lead)) &&
     !items.includes(ui.page) &&
     !(db.me.role === 'director' && ['hours', 'schedule'].includes(ui.page))
   )
@@ -338,6 +338,7 @@ document.addEventListener('click', (e) => {
   const button = e.target.closest('[data-do]')
   if (!button || busy) return
   const { do: act, val } = button.dataset
+  if (!db.director && !db.lead && ['openDiary', 'diary', 'removeDiary', 'diaryDate'].includes(act)) return
   switch (act) {
     case 'reveal': {
       const field = $('.passfield input')

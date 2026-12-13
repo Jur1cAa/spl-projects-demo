@@ -44,34 +44,34 @@ const deny = (fn) => assert.throws(fn, (e) => e.status === 403)
 test('Dnevnik u starijoj bazi, stavke, ovlasti i obavijesti za vlastito gradilište', () => {
   const { db, get, save } = setup()
   delete db.diary
-  const events = save('p0', 'diary', { ...job, author: 'p1' })
-  assert(events.some((e) => e.to === 'p1' && e.tab === 'diary' && e.day === day))
-  const r = get().diary[0]
-  assert.equal(r.author, 'p0')
+  const events = save('p1', 'diary', { ...job, author: 'p0' })
+  assert(events.some((e) => e.to === 'p2' && e.tab === 'diary' && e.day === day))
+  const r = get('p1').diary[0]
+  assert.equal(r.author, 'p1')
   assert.equal(r.rows[2].amount, 100)
   for (const id of ['p1', 'p2', 'admin']) assert.equal(get(id).diary[0].id, r.id)
   for (const id of ['p3', 'p4']) {
     assert.equal(get(id).diary.length, 0)
     deny(() => save(id, 'removeDiary', { id: r.id }))
   }
-  deny(() => save('p1', 'diary', { ...job, id: r.id }))
-  deny(() => save('p0', 'diary', { ...job, site: 's2' }))
-  assert.throws(() => save('p0', 'diary', job), /Već imaš/)
-  save('p0', 'diary', {
+  deny(() => save('p4', 'diary', { ...job, id: r.id }))
+  deny(() => save('p1', 'diary', { ...job, site: 's2' }))
+  assert.throws(() => save('p1', 'diary', job), /Već imaš/)
+  save('p1', 'diary', {
     ...job,
     id: r.id,
     description: '<img onerror=alert()>',
     rows: [{ ...cable, amount: '12,345' }],
   })
-  const html = diaryPage(get(), { day })
+  const html = diaryPage(get('p1'), { day })
   assert.match(html, /12,345 m/)
   assert.match(html, /&lt;img/)
   assert.doesNotMatch(html, /<img onerror/)
-  assert.match(diaryEditor(get(), { day }, r.id)[1], /12,345/)
+  assert.match(diaryEditor(get('p1'), { day }, r.id)[1], /12,345/)
   assert.equal(db.requests.length, 0)
   assert.equal(db.shifts.length, 0)
   save('p1', 'removeDiary', { id: r.id })
-  assert.equal(get().diary.length, 0)
+  assert.equal(get('p1').diary.length, 0)
   assert(!db.alerts.some((a) => a.entryId === r.id))
 })
 test('Datumi dnevnika, zapis bez gradilišta i dnevna ispomoć ne otvaraju tuđe zapise', () => {
@@ -83,20 +83,89 @@ test('Datumi dnevnika, zapis bez gradilišta i dnevna ispomoć ne otvaraju tuđe
     [{ ...cable, unit: '?' }],
     Array(51).fill(cable),
   ])
-    assert.throws(() => save('p0', 'diary', { ...job, rows }))
-  assert.throws(() => save('p0', 'diary', { ...job, description: '', rows: [] }))
-  assert.throws(() => save('p0', 'diary', { ...job, day: '2026-02-29' }))
-  save('p0', 'diary', { ...job, site: '', rows: [] })
-  assert.equal(get('p1').diary.length, 0)
+    assert.throws(() => save('p1', 'diary', { ...job, rows }))
+  assert.throws(() => save('p1', 'diary', { ...job, description: '', rows: [] }))
+  assert.throws(() => save('p1', 'diary', { ...job, day: '2026-02-29' }))
+  save('p1', 'diary', { ...job, site: '', rows: [] })
+  assert.equal(get('p4').diary.length, 0)
   assert.equal(get('p2').diary.length, 1)
-  save('p4', 'assignDay', { day, site: 's2', person: 'p0' })
-  save('p0', 'diary', { ...job, site: 's2' })
-  deny(() => save('p0', 'diary', { ...job, site: 's2', day: '2026-12-12' }))
-  assert.equal(get('p4').diary.length, 1)
-  const id = get().diary[0].id
-  save('p0', 'removeDiary', { id })
+  save('p4', 'assignDay', { day, site: 's2', person: 'p1' })
+  save('p1', 'diary', { ...job, site: 's2' })
+  deny(() => save('p1', 'diary', { ...job, site: 's2', day: '2026-12-12' }))
+  assert.equal(get('p4').diary.length, 0)
+  const id = get('p1').diary[0].id
+  save('p1', 'removeDiary', { id })
   assert.equal(get('p4').diary.length, 0)
   assert.equal(db.diary.length, 1)
+})
+test('Radnik nema dnevnik ni kada je autor starog zapisa, a uprava zadržava pristup', () => {
+  const { db, save, get } = setup()
+  const old = { ...job, id: 'legacy', author: 'p0', stamp: new Date().toISOString() }
+  db.diary = [old]
+  for (const id of ['p0', 'p1']) {
+    db.alerts.push({
+      id: 'old-' + id,
+      to: id,
+      text: 'Stari dnevnik',
+      page: 'sites',
+      site: 's0',
+      tab: 'diary',
+      entryId: old.id,
+    })
+    db.alerts.push({ id: 'direct-' + id, to: id, text: 'Stari dnevnik', page: 'diary', entryId: old.id })
+    const state = get(id)
+    assert.deepEqual(state.diary, [])
+    assert(!state.alerts.some((a) => a.entryId === old.id))
+    deny(() => save(id, 'diary', { ...job, id: old.id }))
+    deny(() => save(id, 'removeDiary', { id: old.id }))
+  }
+  assert.deepEqual(get().diarySites, [])
+  assert.equal(diaryPage(get(), { day }), '')
+  deny(() => save('p0', 'diary', job))
+  deny(() => save('p0', 'diary', { ...job, site: '' }))
+  assert.deepEqual(db.diary, [old])
+  for (const id of ['p2', 'admin']) assert.equal(get(id).diary[0].id, old.id)
+  save('admin', 'removeDiary', { id: old.id })
+  assert.equal(db.diary.length, 0)
+})
+test('Voditelji na istom gradilištu vide, uređuju i brišu isključivo svoje zapise', () => {
+  const { db, save, get } = setup()
+  db.sites[0].others = ['p4']
+  for (const uid of ['p1', 'p4']) {
+    const events = save(uid, 'diary', { ...job, description: uid })
+    assert.deepEqual(events.map((e) => e.to).sort(), ['admin', 'p2'])
+  }
+  const first = get('p1').diary[0],
+    second = get('p4').diary[0]
+  assert.notEqual(first.id, second.id)
+  for (const [uid, other] of [
+    ['p1', second.id],
+    ['p4', first.id],
+  ]) {
+    assert.deepEqual(
+      get(uid).diary.map((r) => r.author),
+      [uid],
+    )
+    assert(!get(uid).alerts.some((a) => a.tab === 'diary' || a.page === 'diary'))
+    deny(() => save(uid, 'diary', { ...job, id: other }))
+    deny(() => save(uid, 'removeDiary', { id: other }))
+  }
+  save('admin', 'diary', { ...job, site: '' })
+  save('p2', 'diary', { ...job, site: 's2' })
+  for (const uid of ['p2', 'admin']) {
+    const state = get(uid)
+    assert.deepEqual(state.diary.map((d) => d.author).sort(), ['admin', 'p1', 'p2', 'p4'])
+    assert(state.diary.some((r) => r.site === ''))
+    assert.equal(state.alerts.filter((a) => a.tab === 'diary' && a.site === 's0').length, 2)
+  }
+  for (const uid of ['p1', 'p4']) assert.equal(get(uid).diary.length, 1)
+  save('p2', 'removeDiary', { id: second.id })
+  assert.equal(get('p4').diary.length, 0)
+  assert.equal(get('p1').diary.length, 1)
+  db.people.find((p) => p.id === 'p1').role = 'worker'
+  assert.deepEqual(get('p1').diary, [])
+  deny(() => save('p1', 'removeDiary', { id: first.id }))
+  assert(get('admin').diary.some((d) => d.id === first.id))
 })
 test('Autor može ukloniti stavku iz narudžbe, a uprava cijelu narudžbu', () => {
   const { db, f, save, get } = setup()

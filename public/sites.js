@@ -155,15 +155,16 @@ export function workSites(db, ui) {
   const bar = `<div class="sitebar">${s ? `<div data-pick="siteId">${select('Odaberi gradilište', 'pick', choices(list), s.id)}</div>` : ''}${filter}</div>`
   if (!s)
     return top + bar + empty(ui.archive ? 'Nema završenih gradilišta.' : 'Nema dodijeljenih gradilišta.')
+  const label = (id) => (id === 'diary' && db.lead ? 'Moj dnevnik' : sections[id][1])
   const menu = Object.entries(sections)
-    .map(([id, [glyph, name]]) => btn('siteTab', icon(glyph, 19) + name, ui.siteTab === id ? 'on' : '', id))
+    .map(([id, [glyph]]) => btn('siteTab', icon(glyph, 19) + label(id), ui.siteTab === id ? 'on' : '', id))
     .join('')
   return (
     top +
     bar +
     `<div class="sitegrid">
  <aside class="site-menu panel">${menu}</aside><section class="panel site-content">
- <div class="panel-head"><h2>${sections[ui.siteTab][1]}</h2>${s.closed ? `<span class="tag">Završeno ${fmt(s.closed)}</span>` : db.director ? btn('site', icon('Pencil', 16) + ' Uredi gradilište', 'btn subtle', s.id) : ''}</div>
+ <div class="panel-head"><h2>${label(ui.siteTab)}</h2>${s.closed ? `<span class="tag">Završeno ${fmt(s.closed)}</span>` : db.director ? btn('site', icon('Pencil', 16) + ' Uredi gradilište', 'btn subtle', s.id) : ''}</div>
  <div class="inset">${content(db, ui, s)}</div></section></div>`
   )
 }
