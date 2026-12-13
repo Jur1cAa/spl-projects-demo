@@ -145,7 +145,7 @@ const admin = browser(),
     job: 'Provjera',
     phone: '+385 00 000000',
   })
-const photo = readFileSync('public/icon192.png')
+const photo = readFileSync('public/icons/icon-192.png')
 const logo = readFileSync('public/spl.png')
 const file = Buffer.concat([Buffer.from('%PDF-1.7\n'), randomBytes(8192), Buffer.from('\n%%EOF\n')])
 try {
@@ -255,9 +255,32 @@ try {
   portal = await start(env)
   await verify()
   assert.equal((await director.request()).revision, revision)
+  await director.post('access', { id: worker, password: temporary })
+  const employee = browser()
+  await employee.activate('radnik1', temporary)
+  const diaryEntry = (
+    await employee.post('diary', {
+      site,
+      day: date,
+      description: 'Novi unos',
+      rows: [{ name: 'Kabel', unit: 'm', amount: '100', type: 'material' }],
+    })
+  ).diary[0]
   const newer = await upload('document', 'novi.pdf', file)
   const newLogo = await uploadLogo()
   const offer2 = (await offer()).result.id
+  const extra = (await offer()).result.id
+  const uploaded = await director.request('/fin/upload', file, {
+    'x-actor': dir,
+    'x-key': 'doc',
+    'x-target': extra,
+    'x-filename': 'prilog.pdf',
+    'x-version': String((await director.request('/fin')).revision),
+  })
+  const att = uploaded.attachments.find((x) => x.target === extra).id
+  await check('/fin/file/' + att, file)
+  await director.fin('removeOffers', { ids: [extra] })
+  await director.request('/fin/file/' + att, null, {}, 404)
   const output = await director.request(
     '/fin/export',
     { action: 'export', actor: dir, format: 'html', ids: [offer2] },
@@ -291,6 +314,11 @@ try {
   await portal.stop()
   const store = pgPool(dsn)
   try {
+    assert.equal(
+      (await store.query('SELECT 1 FROM spl_projects.fin_issued WHERE doc=$1', [extra])).rowCount,
+      1,
+    )
+    assert.equal((await store.query('SELECT 1 FROM spl_projects.fin_blobs WHERE id=$1', [att])).rowCount, 0)
     for (const table of ['fin_issued', 'fin_log']) {
       await assert.rejects(store.query('DELETE FROM spl_projects.' + table + ' WHERE false'), /Zaštićeni/)
     }
@@ -311,6 +339,10 @@ try {
   await check('/file/' + newer, file)
   await check('/fin/file/' + newLogo, logo)
   const f = await director.request('/fin')
+  assert(!f.docs.some((d) => d.id === extra))
+  assert.match((await offer()).result.number, /^P-4\//)
+  assert.deepEqual((await director.request()).diary[0], diaryEntry)
+  await employee.post('removeDiary', { id: diaryEntry.id })
   assert(f.docs.some((d) => d.id === offer2))
   assert(f.entries.some((r) => r.id === record.result.id))
   assert.equal((await director.request()).people.length, 3)
@@ -318,6 +350,12 @@ try {
   await portal.stop()
   console.log(
     'Nakon restarta očuvani zaposlenici, prijave, gradilište, ponude, račun, ključevi i identičan sadržaj svih privitaka.',
+  )
+  portal = await start(env)
+  assert.equal((await director.request()).diary.length, 0)
+  await portal.stop()
+  console.log(
+    'Provjeren dnevnik nakon restarta, brisanje zapisa i privitka te očuvanje izvornika i numeracije ponuda.',
   )
   const clean = { DATABASE_URL: await fresh() }
   portal = await start({ ...clean, SPL_INIT_EMPTY: '1', SPL_INITIAL_PASSWORD: temporary })

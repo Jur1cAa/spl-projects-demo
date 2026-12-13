@@ -16,7 +16,7 @@ Portal vodi internu evidenciju. Račune izdajete i zaprimate u vanjskom sustavu.
 
 **Izlazni** i **Ulazni** zbrajaju ukupne iznose prema datumu računa. **Naplaćeno** i **Plaćeno** prate novac prema datumu svakog plaćanja. Primjerice, račun od 1.200 € iz veljače s uplatom 300 € u veljači i 900 € u ožujku prikazuje 1.200 € izlaznih u veljači. Naplaćeno je 300 € u veljači i 900 € u ožujku. Razlika uplata i isplata predstavlja novčani tok.
 
-**Otvoreni računi** prikazuju aktualno stanje svih mjeseci. U detaljima svakog računa vide se preostali dug i povijest plaćanja. Direktor može poništiti pogrešno plaćanje i ponoviti unos s točnim datumom. Ručni zapis može se ukloniti nakon poništavanja vezanih plaćanja. Poništavanje ostaje zabilježeno.
+**Otvoreni računi** prikazuju aktualno stanje svih mjeseci. U detaljima svakog računa vide se preostali dug i povijest plaćanja. Direktor i korisnik s ovlasti uređivanja mogu poništiti pogrešno plaćanje na ručnom zapisu ili ukloniti cijeli zapis uz posebnu potvrdu poništavanja povezanih plaćanja. Za ranije račune i troškove iz stare verzije to može samo direktor. Poništavanje ostaje zabilježeno.
 
 Ranije izdani dokumenti i troškovi uključeni su u iznose, zajedno s odgovarajućim ispravcima. Nemojte ih ponovno upisivati. Izvorni dokument otvara se iz detalja. Ponude se ne pribrajaju računima.
 
@@ -29,6 +29,10 @@ Direktor gumbom **Spremi ponudu** dodjeljuje broj i zaključuje ponudu u jednom 
 Dostupni su ispis, PDF, Word, Excel i HTML. E-pošta se može pripremiti i nakon odobrenja preuzeti kao EML, bez privitka i bez automatskog slanja. Ogledna verzija označava testne ponude. Za rad s ponudama u vlastitoj bazi prvo provjerite podatke tvrtke, klijenta i porezni tretman s knjigovođom.
 
 Podaci su uspoređeni s [javnim predlošcima ponuda INV24](https://www.inv24.hr/hr/tplsq/) i dostavljenim prikazima. SPL koristi svoj izgled, numeraciju i predloške. Navedena polja opisuju poslovni obrazac, bez pravne potvrde za pojedinu transakciju.
+
+## Brisanje
+
+Ponude se mogu obrisati pojedinačno ili odabirom više ponuda i skupnom radnjom. Uklanjaju se i pripadajuće poruke i prilozi. Brojevi ostaju zauzeti, a izvornik numeriranog dokumenta ostaje zaštićen u bazi. Brisanje partnera ili artikla iz cjenika čuva podatke na postojećim dokumentima. Za brisanje upravljajte zapisom kroz njegov detaljni prikaz. Brisanjem u portalu ne stornirate eRačune u vanjskom sustavu.
 
 ## Pristup i zaštita dokumenata
 

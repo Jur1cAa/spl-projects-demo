@@ -10,6 +10,24 @@ const write = (f) =>
   sql(
     'INSERT INTO spl_projects.fin_data(id,body) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET body=excluded.body',
   ).run(JSON.stringify(f))
+// Za starije narudžbe uskladi poveznice u istoj transakciji, bez izmjene povezanih ulaznih računa.
+export async function syncRemovedMaterial(db, s, id, position) {
+  const f = await loadFinance()
+  const order = f.orders.find((o) => o.id === id)
+  const partial = db.requests.some((r) => r.id === id)
+  const linked = f.attachments.filter((a) => a.key === 'order' && a.target === id)
+  if (!order && !linked.length) return
+  if (partial) {
+    if (order) order.items.splice(Number(position), 1)
+  } else {
+    f.orders = f.orders.filter((r) => r.id !== id)
+    f.attachments = f.attachments.filter((a) => !linked.includes(a))
+    for (const a of linked) await sql('DELETE FROM spl_projects.fin_blobs WHERE id=?').run(a.id)
+  }
+  f.revision++
+  await write(f)
+  await event(s, 'removeMaterial', { id, digest: hash([id, position ?? 'all']) }, db)
+}
 export async function financeRole(db, s, current) {
   if (!s || s.temporary || (!db.sample && s.owner !== s.uid)) return ''
   const role = db.people.find((x) => x.id === s.uid)?.role
@@ -63,6 +81,7 @@ export async function saveFinance(s, r, file = null, confirmSession = null) {
     if (confirmSession) await confirmSession()
     const { db, f } = await openFinance(s)
     if (s.uid !== r.actor) throw new Issue('Promjena računa. Osvježi prikaz.', 409)
+    const priorFiles = f.attachments.map((x) => x.id)
     const before = db.revision
     let result
     try {
@@ -80,6 +99,9 @@ export async function saveFinance(s, r, file = null, confirmSession = null) {
         JSON.stringify(d),
       )
     }
+    const keptFiles = new Set(f.attachments.map((x) => x.id))
+    for (const key of priorFiles)
+      if (!keptFiles.has(key)) await sql('DELETE FROM spl_projects.fin_blobs WHERE id=?').run(key)
     if (file) await sql('INSERT INTO spl_projects.fin_blobs VALUES(?,?)').run(file.meta.id, file.buf)
     if (r.action === 'grant') db.revision++
     if (db.revision !== before) await persist(db)
@@ -167,6 +189,11 @@ export async function financeHttp(req, res, path, s, { body, validateFile, send 
         'record',
         'cancelPayment',
         'removeRecord',
+        'removeOffers',
+        'removePartner',
+        'removeItem',
+        'removeMail',
+        'removeAttachment',
         'pay',
         'grant',
         'settings',

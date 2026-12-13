@@ -9,7 +9,10 @@ export function periodBounds(month) {
 }
 const shortDate = (day) => fmt(day, { year: 'numeric', month: '2-digit', day: '2-digit' })
 const logged = (r) => Number.isInteger(r.worked) && !r.absence
-const value = (r) => r.absence || (logged(r) ? hours(r.worked) : 'Nije upisano')
+const value = (r) =>
+  r.absence ||
+  (r.planned != null ? 'Plan · ' + hours(r.planned) : null) ||
+  (logged(r) ? hours(r.worked) : 'Nije upisano')
 export function staffSummary(db, ui) {
   if (!db.director) throw Error('Izvještaj je dostupan upravi.')
   const defaults = periodBounds(db.today.slice(0, 7))

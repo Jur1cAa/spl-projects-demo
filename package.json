@@ -9,7 +9,8 @@
     "demo:finance": "node demo-finance.js",
     "check:finance": "node check-finance.js",
     "migrate": "node migrate.js",
-    "check:postgres": "node check-postgres.js"
+    "check:postgres": "node check-postgres.js",
+    "check:diary": "node check-diary.js"
   },
   "engines": {
     "node": ">=22.13"

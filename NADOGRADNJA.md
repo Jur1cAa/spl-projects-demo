@@ -7,7 +7,7 @@ Prije bilo kakvog restarta ili promjene u repozitoriju slijedite [upute za kopij
 ## Dodjela nadimaka
 
 - **Postojeći zaposlenik** ima oznaku **Nedostaje nadimak** dok mu direktor ili administrator ne upiše nadimak. U **Zaposlenici** odaberite olovku, ispunite **Nadimak za prijavu** i spremite. Dosadašnja lozinka ostaje važeća. E-pošta se više ne prihvaća za prijavu. Ne stvarajte duplikat zaposlenika.
-- **Novi zaposlenik** dobiva jedinstven nadimak i privremenu lozinku. Za lozinku odaberite ključ. Podatke za prijavu predajte zaposleniku privatno. Prilikom prve prijave zaposlenik sam mijenja privremenu lozinku.
+- **Novi zaposlenik** dobiva jedinstven nadimak i privremenu lozinku. Za lozinku odaberite ključ. Podatke za prijavu predajte zaposleniku privatno. Prilikom prve prijave zaposlenik sam potvrđuje ili mijenja privremenu lozinku.
 - Nadimak ima od 3 do 32 znaka. Počinje slovom ili brojkom i može sadržavati točku, crticu ili donju crtu. Velika i mala slova smatraju se istima. `admin` je rezerviran za administratora. Nadimak nije lozinka.
 - Zaposlenik vidi samo svoj nadimak u **Moj račun**. Uprava ga uređuje u **Zaposlenici**. Nadimak ne ulazi u kontakte, izvještaje ni obavijesti. E-pošta je neobavezna i služi isključivo za kontakt.
 - Kod promjene postojećeg nadimka drugoj osobi, zaposlenik se odjavljuje i ponovno prijavljuje novim nadimkom i postojećom lozinkom.

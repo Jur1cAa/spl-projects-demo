@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1280" height="1280" viewBox="0 0 1280 1280">
+  <title>SPL Projects</title>
+  <defs>
+    <linearGradient id="body" x1="0" x2="1" y1="0" y2="1">
+      <stop stop-color="#131317"/>
+      <stop offset=".23" stop-color="#24242a"/>
+      <stop offset=".40" stop-color="#131317"/>
+      <stop offset=".61" stop-color="#09090c"/>
+      <stop offset=".92" stop-color="#0d0d11"/>
+      <stop offset="1" stop-color="#000"/>
+    </linearGradient>
+    <radialGradient id="shade" cx=".49" cy=".45" r=".65">
+      <stop offset=".37" stop-color="#030307" stop-opacity="0"/>
+      <stop offset=".8" stop-color="#060609" stop-opacity=".14"/>
+      <stop offset="1" stop-color="#000" stop-opacity=".72"/>
+    </radialGradient>
+    <radialGradient id="shine">
+      <stop stop-color="#44434d" stop-opacity=".36"/>
+      <stop offset="1" stop-color="#373741" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="red-glow">
+      <stop stop-color="#c00" stop-opacity=".28"/>
+      <stop offset="1" stop-color="#d40000" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="edge" x1=".28" x2=".80" y1="0" y2="1">
+      <stop stop-color="#575860"/><stop offset=".07" stop-color="#24252c"/>
+      <stop offset=".5" stop-color="#08080b"/><stop offset=".9" stop-color="#0b0b0d"/>
+      <stop offset="1" stop-color="#303137"/>
+    </linearGradient>
+    <linearGradient id="stripe" gradientUnits="userSpaceOnUse" x1="0" y1="451" x2="0" y2="40">
+      <stop stop-color="#b40003"/><stop offset=".35" stop-color="#ed0001"/>
+      <stop offset=".69" stop-color="#ff0302"/><stop offset=".955" stop-color="#ff0909"/><stop offset="1" stop-color="#ff5b67"/>
+    </linearGradient>
+    <linearGradient id="ribbon" gradientUnits="userSpaceOnUse" x1="194" y1="270" x2="92" y2="115">
+      <stop stop-color="#690001"/><stop offset=".28" stop-color="#b30102"/>
+      <stop offset=".73" stop-color="#f90001"/><stop offset=".9" stop-color="#ff0001"/><stop offset="1" stop-color="#ff6171"/>
+    </linearGradient>
+    <linearGradient id="fold" gradientUnits="userSpaceOnUse" x1="0" y1="42" x2="0" y2="553">
+      <stop stop-color="#c40001"/><stop offset=".09" stop-color="#6e0102"/>
+      <stop offset=".73" stop-color="#290b0e"/><stop offset="1" stop-color="#110f13"/>
+    </linearGradient>
+    <linearGradient id="low" gradientUnits="userSpaceOnUse" x1="1158" y1="918" x2="1110" y2="1218">
+      <stop stop-color="#720000"/><stop offset=".5" stop-color="#ee0000"/><stop offset=".84" stop-color="#ff0000"/><stop offset="1" stop-color="#ed0709"/>
+    </linearGradient>
+    <linearGradient id="line" gradientUnits="userSpaceOnUse" x1="680" y1="1249" x2="1179" y2="800">
+      <stop stop-color="#ff0506"/><stop offset=".18" stop-color="#b50000"/>
+      <stop offset=".5" stop-color="#ff0806"/><stop offset="1" stop-color="#c40000"/>
+    </linearGradient>
+    <linearGradient id="red" x1="0" x2="0" y1="0" y2="1">
+      <stop stop-color="#fc0001"/><stop offset=".5" stop-color="#f00"/><stop offset="1" stop-color="#ec0001"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" x2="1" y1="0" y2=".6">
+      <stop stop-color="#ffc400"/><stop offset=".5" stop-color="#ffef00"/><stop offset="1" stop-color="#ffd900"/>
+    </linearGradient>
+    <rect id="square" x="35" y="42" width="1197" height="1206" rx="283"/>
+    <clipPath id="frame"><use xlink:href="#square"/></clipPath>
+    <filter id="soft" x="-.1" y="-.1" width="1.2" height="1.2"><feGaussianBlur stdDeviation="10"/></filter>
+    <filter id="lift" x="-.1" y="-.1" width="1.2" height="1.2"><feGaussianBlur stdDeviation="2.7"/></filter>
+    <path id="letters" d="M200 689l34-43h187c35 0 39-48 1-48H287c-50 0-82-32-82-69 0-34 33-65 86-65h482c51 0 88 34 88 77 0 44-37 80-87 80H606v68h-59V577h216c48 0 51-68 0-68H293c-32 0-34 38 0 38h130c43 0 74 31 74 70s-32 72-77 72Z M904 464h57v176h118l-36 49H904Z"/>
+    <path id="bolt" d="M1065 619l84-4-95 114h80L981 883l13 0-34 32 14-50 4 11 15-54 15 22 37-69h-81Z"/>
+    <path id="rule" d="M157 743h892l-12 16H147Z"/>
+  </defs>
+  <rect width="1280" height="1280" fill="#000"/>
+  <g clip-path="url(#frame)">
+    <use xlink:href="#square" fill="url(#body)"/>
+    <ellipse cx="433" cy="117" rx="500" ry="420" fill="url(#shine)"/>
+    <ellipse cx="483" cy="936" rx="480" ry="310" fill="url(#shine)" opacity=".58"/>
+    <use xlink:href="#square" fill="url(#shade)"/>
+    <use xlink:href="#square" fill="none" stroke="url(#edge)" stroke-width="15" filter="url(#lift)"/>
+    <ellipse cx="566" cy="38" rx="525" ry="19" fill="url(#shine)"/>
+    <path d="M0 620L586 0H0Z" fill="#010105" opacity=".7" filter="url(#soft)"/>
+    <path d="M0 594L587 0H0Z" fill="url(#fold)"/>
+    <path d="M0 506L504 0H0Z" fill="url(#stripe)"/>
+    <path d="M0 448L410 0H0Z" fill="url(#ribbon)"/>
+    <ellipse cx="977" cy="1083" rx="535" ry="366" fill="url(#red-glow)" transform="rotate(-39 977 1083)"/>
+    <path d="M583 1280L1280 648V1280Z" fill="#280103" opacity=".68" filter="url(#soft)"/>
+    <path d="M647 1280L1280 725V1280Z" fill="url(#line)"/>
+    <path d="M749 1280L1280 823V1280Z" fill="#760000"/>
+    <path d="M770 1280L1280 892V1280Z" fill="url(#low)"/>
+    <use xlink:href="#square" fill="none" stroke="url(#edge)" stroke-width="10" opacity=".35"/>
+    <use xlink:href="#square" fill="none" stroke="#fff" stroke-width="2" opacity=".19"/>
+  </g>
+  <g id="mark">
+    <g fill="#000" stroke="#000" stroke-linejoin="miter" stroke-width="39">
+      <use xlink:href="#letters"/>
+      <use xlink:href="#rule" stroke-width="35"/>
+    </g>
+    <use xlink:href="#letters" fill="url(#red)"/>
+    <use xlink:href="#rule" fill="#ef0000"/>
+    <use xlink:href="#bolt" fill="#000" transform="translate(-2 5)" filter="url(#lift)"/>
+    <use xlink:href="#bolt" fill="url(#gold)"/>
+  </g>
+</svg>

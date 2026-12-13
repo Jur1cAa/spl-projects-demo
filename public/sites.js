@@ -1,3 +1,4 @@
+import { diaryPage } from './diary.js'
 import { vtrPanel, vtrEditor } from './vtr.js'
 import { dayAgenda, dayEditor } from './day.js'
 import {
@@ -31,6 +32,7 @@ import { requestCard } from './requests.js'
 const sections = {
   agenda: ['CalendarDays', 'Raspored i sati'],
   crew: ['UsersRound', 'Ekipa'],
+  diary: ['NotebookPen', 'Dnevnik'],
   info: ['Building2', 'O gradilištu'],
   docs: ['FolderOpen', 'Dokumenti'],
   gallery: ['Images', 'Galerija'],
@@ -69,10 +71,9 @@ function info(db, s) {
 }
 function files(db, s, photo) {
   const list = db.files.filter((f) => f.site === s.id && f.kind === (photo ? 'photo' : 'document'))
-  const upload =
-    !s.closed && (photo || db.director)
-      ? make('upload', photo ? 'Dodaj fotografije' : 'Dodaj dokumente', photo ? 'photo' : 'document')
-      : ''
+  const upload = !s.closed
+    ? make('upload', photo ? 'Dodaj fotografije' : 'Dodaj dokumente', photo ? 'photo' : 'document')
+    : ''
   const rows = list
     .map((f) => {
       const title = esc(f.name)
@@ -91,6 +92,8 @@ function files(db, s, photo) {
 
 function content(db, ui, s) {
   switch (ui.siteTab) {
+    case 'diary':
+      return diaryPage(db, ui, s)
     case 'vtr':
       return vtrPanel(db, ui, s)
     case 'crew':
@@ -125,7 +128,7 @@ function content(db, ui, s) {
           .filter((n) => n.site === s.id)
           .map(
             (n) =>
-              `<article class="message">${avatar(author(db, n.author))}<div class="flex"><strong>${esc(author(db, n.author).name)}</strong> <small>${stamp(n.stamp)}</small><p>${esc(n.text)}</p></div></article>`,
+              `<article class="message">${avatar(author(db, n.author))}<div class="flex"><strong>${esc(author(db, n.author).name)}</strong> <small>${stamp(n.stamp)}</small><p>${esc(n.text)}</p></div>${db.director || db.me.id === n.author ? ib('removeNote', 'Trash2', 'Obriši bilješku', n.id) : ''}</article>`,
           )
           .join('') || empty('Još nema bilježaka.'))
       )
@@ -253,7 +256,7 @@ export function siteEditor(db, ui, action, id) {
         'Završi gradilište',
         form(
           action,
-          `<h3>${esc(s.name)}</h3><p>Gradilište više neće biti dostupno voditeljima. Iz rasporeda se uklanjaju današnji i budući unosi bez evidentiranih sati. Sati i datoteke ostaju u arhivi.</p>`,
+          `<h3>${esc(s.name)}</h3><p>Gradilište više neće biti dostupno voditeljima. Iz rasporeda se uklanjaju svi budući unosi i današnji unosi bez sati. Sati i datoteke ostaju u arhivi.</p>`,
           'Završi gradilište',
           id,
         ),

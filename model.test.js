@@ -37,7 +37,10 @@ test('Voditelji upravljaju samo svojim gradilištima i prijavljuju kvar na svom 
   )
   deny(() => save(db, 'p1', 'note', { site: 's2', text: 'Krivo' }))
   deny(() => save(db, 'p1', 'report', { vehicle: 'v1', description: 'Krivo' }))
-  deny(() => save(db, 'p1', 'vehicle', db.vehicles[0]))
+  save(db, 'p1', 'vehicle', { ...db.vehicles[0], km: 54321 })
+  assert.equal(db.vehicles[0].km, 54321)
+  deny(() => save(db, 'p1', 'vehicle', db.vehicles[1]))
+  deny(() => save(db, 'p1', 'vehicle', { ...db.vehicles[0], driver: 'p4' }))
   deny(() => save(db, 'p1', 'person', db.people[1]))
   deny(() => save(db, 'p1', 'report', { vehicle: 'v0', description: '  ' }), 400)
 })
@@ -47,7 +50,9 @@ test('Prijavu vidi direktor, status vidi voditelj koji je prijavio kvar', () => 
   const [f] = view(db, 'p2').faults
   assert.equal(f.author, 'p1')
   for (const who of ['p0', 'p4']) assert.equal(view(db, who).faults.length, 0)
-  deny(() => save(db, 'p1', 'status', { id: f.id, status: 'Riješeno' }))
+  deny(() => save(db, 'p4', 'status', { id: f.id, status: 'Riješeno' }))
+  save(db, 'p1', 'status', { id: f.id, status: 'Riješeno' })
+  assert.equal(db.faults[0].status, 'Riješeno')
   for (const status of ['Na servisu', 'Riješeno']) {
     save(db, 'p2', 'status', { id: f.id, status })
     assert.equal(view(db, 'p1').faults[0].status, status)
@@ -64,12 +69,13 @@ test('Voditelj evidentira sate radnicima na svom gradilištu, bez promjene tuđi
   assert.equal(duration(list[0]), 510)
   deny(() => save(db, 'p4', 'shift', { ...shift, site: 's2' }))
   deny(() => save(db, 'p1', 'shift', { ...shift, site: 's2' }))
-  deny(() => save(db, 'p1', 'shift', { ...shift, person: 'p2' }))
+  save(db, 'p1', 'shift', { ...shift, person: 'p2' })
+  assert.equal(db.shifts.find((s) => s.person === 'p2' && s.day === now).worked, 495)
   deny(() => save(db, 'p4', 'removeShift', shift))
   save(db, 'p2', 'removeShift', shift)
   assert.equal(view(db, 'p0').shifts.filter((s) => s.day === now).length, 0)
 })
-test('Nema negativnih sati, izmišljenih datuma, duplih smjena ni unaprijed evidentiranih sati', () => {
+test('Bez negativnih sati, lažnih datuma i dvostrukih smjena, budući sati su plan', () => {
   const db = create()
   save(db, 'p1', 'workday', { site: 's0', day: now, start: '06:00', end: '14:30' })
   const shift = { day: now, site: 's0', person: 'p0', worked: 495 }
@@ -77,12 +83,16 @@ test('Nema negativnih sati, izmišljenih datuma, duplih smjena ni unaprijed evid
     { day: '2026-02-31' },
     { worked: -10 },
     { end: '05:15' },
-    { day: add(now, 1) },
+    { worked: 1441 },
     { start: '33:00' },
   ])
     deny(() => save(db, 'p2', 'shift', { ...shift, ...part }), 400)
   const next = { ...shift, day: add(now, 1), worked: '' }
-  save(db, 'p2', 'shift', next)
+  save(db, 'p2', 'shift', { ...next, worked: 425 })
+  const plan = view(db, 'p0', now).shifts.find((r) => r.day === next.day)
+  assert.equal(plan.planned, 425)
+  assert.equal(plan.worked, null)
+  assert.equal(view(db, 'p0', next.day).shifts.find((r) => r.day === next.day).worked, 425)
   save(db, 'p2', 'shift', next)
   assert.equal(view(db, 'p0').shifts.filter((s) => s.day === next.day).length, 1)
 })
@@ -122,7 +132,7 @@ test('Administrator nije zaposlenik, ima potpuni pristup i nema osobne sate', ()
   assert.equal(view(db, 'p4').vehicles.length, 2)
   deny(() => save(db, 'admin', 'request', { kind: 'Alat', description: 'Metar' }))
 })
-test('Voditelj unosi vlastite sate i mijenja radnika do mjesec dana unatrag', () => {
+test('Voditelj unosi vlastite sate i mijenja radnika i za ranije mjesece', () => {
   const db = create()
   const shift = { site: 's0', day: now, person: 'p1', worked: 540 }
   save(db, 'p1', 'shift', shift)
@@ -137,7 +147,8 @@ test('Voditelj unosi vlastite sate i mijenja radnika do mjesec dana unatrag', ()
   assert.equal(view(db, 'p5').shifts.find((s) => s.day === now).worked, null)
   deny(() => save(db, 'p1', 'shift', { ...shift, person: 'p7', day: add(now, 1) }))
   save(db, 'p1', 'shift', { ...shift, day: '2026-11-12' })
-  deny(() => save(db, 'p1', 'shift', { ...shift, day: '2026-11-11' }))
+  save(db, 'p1', 'shift', { ...shift, day: '2026-11-11' })
+  assert.equal(db.shifts.find((x) => x.person === 'p1' && x.day === '2026-11-11').worked, 540)
   save(db, 'p2', 'shift', { ...shift, day: '2026-11-11' })
 })
 test('Završetak uklanja gradilište i pristup voditelju, čuva zbroj za direktora', () => {
@@ -158,11 +169,14 @@ test('Završetak uklanja gradilište i pristup voditelju, čuva zbroj za direkto
   assert.equal(total(director.shifts.filter((x) => x.site === 's0')), sum)
   assert.ok(!director.shifts.some((s) => s.site === 's0' && s.day > now))
 })
-test('Samo direktor i administrator postavljaju dokumente, oba voditelja mogu dodati slike i bilješke', () => {
+test('Uprava i dodijeljeni voditelji mogu dodati dokumente, fotografije i bilješke', () => {
   const db = create()
   save(db, 'admin', 'site', { ...db.sites[0], others: ['p4'] })
   const upload = (uid, kind) => change(db, uid, { action: 'upload', site: 's0' }, now, { id: kind, kind })
-  deny(() => upload('p1', 'document'))
+  upload('p1', 'document')
+  assert.equal(view(db, 'p1').files[0].author, 'p1')
+  save(db, 'p1', 'removeFile', { id: 'document' })
+  deny(() => change(db, 'p4', { action: 'upload', site: 's1' }, now, { id: 'doc', kind: 'document' }))
   deny(() => upload('p0', 'photo'))
   upload('p2', 'document')
   upload('p1', 'photo')
@@ -321,7 +335,8 @@ test('Slobodnog voditelja moguće je dodati na samo jedan dan bez promjene vodit
   deny(() => save(db, 'p4', 'note', { site: 's0', text: 'Poruka' }))
   deny(() => save(db, 'p4', 'meeting', { ...gathering, day: future.day }))
   deny(() => save(db, 'p1', 'guest', future), 400)
-  deny(() => save(db, 'p1', 'guestHours', { ...future, worked: 360 }), 400)
+  save(db, 'p1', 'guestHours', { ...future, worked: 360 })
+  assert.equal(view(db, 'p4', now).shifts.find((x) => x.day === future.day).planned, 360)
   save(db, 'p1', 'removeShift', future)
   assert.deepEqual(view(db, 'p4').meetings, [])
   assert.deepEqual(db.sites, sites)
@@ -382,7 +397,7 @@ test('Ispomoć ne prepisuje ranije evidentirane sate ni odsutnost', () => {
   deny(() => save(db, 'p1', 'guest', { ...helper, day: tomorrow }), 400)
 })
 
-test('Rokove i napomene uz vozilo uređuje uprava, vidi samo zaduženi voditelj', () => {
+test('Rokove i napomene uređuju uprava i samo zaduženi voditelj', () => {
   const db = create()
   const item = {
     vehicle: 'v0',
@@ -391,7 +406,7 @@ test('Rokove i napomene uz vozilo uređuje uprava, vidi samo zaduženi voditelj'
     at: '09:45',
     note: 'Ključeve ostaviti u servisu.',
   }
-  deny(() => save(db, 'p1', 'vehicleInfo', item))
+  deny(() => save(db, 'p4', 'vehicleInfo', item))
   for (const invalid of [
     { name: '' },
     { due: '' },
@@ -407,7 +422,9 @@ test('Rokove i napomene uz vozilo uređuje uprava, vidi samo zaduženi voditelj'
   assert.equal(view(db, 'p1').vehicles[0].info[0].note, item.note)
   assert.equal(view(db, 'p1').alerts[0].vehicle, 'v0')
   assert.ok(!JSON.stringify(view(db, 'p4')).includes(item.note))
-  deny(() => save(db, 'p1', 'removeVehicleInfo', { ...item, id }))
+  save(db, 'p1', 'vehicleInfo', { ...item, id, note: 'Novi termin' })
+  assert.equal(db.vehicles[0].info[0].note, 'Novi termin')
+  deny(() => save(db, 'p4', 'removeVehicleInfo', { ...item, id }))
   deny(() => save(db, 'p4', 'toggleVehicleInfo', { ...item, id }))
   deny(() => save(db, 'p2', 'vehicleInfo', { ...item, id, vehicle: 'v1' }), 404)
   save(db, 'p2', 'toggleVehicleInfo', { ...item, id })

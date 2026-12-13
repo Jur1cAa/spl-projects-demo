@@ -121,7 +121,7 @@ test('Nakon preimenovanja klijenta sačuvan je izvorni naziv računa i mogućnos
   assert.equal(revised.name, record.name)
   assert.equal(revised.partnerId, partnerId)
 })
-test('Neovlašteni pristup, prava čitanja, unosa i pravo direktora na poništavanje', () => {
+test('Neovlašteni pristup, čitanje i brisanje uz dodijeljeno pravo pisanja', () => {
   const { db, f, act } = context()
   for (const u of ['admin', 'p0', 'p1']) {
     assert.throws(() => financeView(f, db, u, now))
@@ -131,9 +131,12 @@ test('Neovlašteni pristup, prava čitanja, unosa i pravo direktora na poništav
   assert.throws(() => act('record', record, 'p1'))
   act('grant', { id: 'p1', access: 'write' })
   const r = act('record', record, 'p1')
-  assert.throws(() => act('removeRecord', { id: r.id }, 'p1'))
+  assert.throws(() => act('removeRecord', { id: r.id }, 'p0'))
   const p = act('pay', { target: r.id, date: now, amount: '15' }, 'p1')
-  assert.throws(() => act('cancelPayment', { id: p.id }, 'p1'))
+  act('cancelPayment', { id: p.id }, 'p1')
+  act('removeRecord', { id: r.id }, 'p1')
+  assert.equal(f.payments.length, 0)
+  assert.equal(register(financeView(f, db, 'p1', now)).length, 0)
 })
 test('Ponuda ima zasebnu valjanost i uvjete plaćanja te ostaje izvan prometa', () => {
   const { act, get } = context()

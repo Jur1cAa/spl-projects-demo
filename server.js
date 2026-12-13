@@ -1,4 +1,4 @@
-import { financeHttp, financeRole, revokeFinance } from './fin-store.js'
+import { financeHttp, financeRole, revokeFinance, syncRemovedMaterial } from './fin-store.js'
 import http from 'node:http'
 import { render } from './database.js'
 import { readFileSync, existsSync } from 'node:fs'
@@ -42,9 +42,18 @@ const mime = {
   '.woff2': 'font/woff2',
   '.txt': 'text/plain',
   '.zip': 'application/zip',
+  '.ico': 'image/x-icon',
   '.png': 'image/png',
   '.webmanifest': 'application/manifest+json',
 }
+// Podrži instalirane primjerke portala i preglednike koji traže ikone na korijenskoj adresi.
+const iconAliases = new Map([
+  ['/app.webmanifest', 'icons/manifest.webmanifest'],
+  ['/icon192.png', 'icons/icon-192.png'],
+  ['/icon512.png', 'icons/icon-512.png'],
+  ['/favicon.ico', 'icons/favicon.ico'],
+  ['/apple-touch-icon.png', 'icons/apple-touch-icon.png'],
+])
 const source = 'spl-portal.zip'
 const requireAuth = (s) => {
   if (!s || s.temporary) throw new Issue('Prijavi se za nastavak.', 401)
@@ -170,7 +179,10 @@ async function api(req, res, s, data, blob, notify) {
     await persist(db)
   } else {
     const before = action === 'person' ? db.people.find((p) => p.id === id)?.role : null
+    const material =
+      action === 'removeRequest' && db.requests.some((r) => r.id === id && r.group === 'material')
     const events = change(db, s.uid, data, today(), blob?.meta)
+    if (material) await syncRemovedMaterial(db, s, id, data.rowIndex)
     if (blob) await putFile(blob.meta.id, blob.buf)
     if (action === 'removeFile') await removeFile(id)
     if (action === 'person') {
@@ -290,14 +302,14 @@ export const server = http
         })
         return res.end(content)
       }
-      const asset = path === '/' ? 'index.html' : path.slice(1)
+      const asset = path === '/' ? 'index.html' : iconAliases.get(path) || path.slice(1)
       if (extname(asset) === '.zip') {
         const s = await session(req)
         allow(asset === source && canDownload(await loadState(), s))
         res.setHeader('Content-Disposition', 'attachment; filename="SPL-Projects-Update.zip"')
       }
       if (
-        !/^[a-zA-Z0-9-]+\.[a-z0-9]+$/.test(asset) ||
+        !/^(?:[a-zA-Z0-9-]+\.[a-z0-9]+|icons\/[a-zA-Z0-9-]+\.(?:ico|png|svg|webmanifest))$/.test(asset) ||
         !mime[extname(asset)] ||
         !existsSync('public/' + asset)
       )

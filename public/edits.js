@@ -18,6 +18,21 @@ function related(db, data) {
   const daily = (list) => list.filter((r) => r.day === day && [person, original].includes(r.person))
   const project = row(db.sites, site)
   switch (action) {
+    case 'diary':
+      return [
+        project,
+        row(db.diary || []),
+        db.diary?.filter((r) => r.day === day && r.site === site && r.author === db.me.id),
+      ]
+    case 'removeDiary':
+      return [row(db.diary || [])]
+    case 'removeRequest':
+      return [row(db.requests)]
+    case 'removeNote':
+      return [row(db.notes)]
+    case 'removeFault':
+      return [row(db.faults)]
+    case 'removeVtr':
     case 'vtr':
       return [project, row(db.vtrs || [])]
     case 'priorHours':

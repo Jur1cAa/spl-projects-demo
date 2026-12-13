@@ -30,13 +30,8 @@ export async function disable(uid) {
   await sql('DELETE FROM spl_projects.accounts WHERE uid=?').run(uid)
 }
 export async function password(uid, pass, temporary = false, bootstrap = false) {
-  if (typeof pass !== 'string' || (!bootstrap && pass.trim().length < 10) || pass.length > 128)
-    throw new Issue('Lozinka mora imati od 10 do 128 znakova.')
-  if (!temporary) {
-    const old = await sql('SELECT salt,hash FROM spl_projects.accounts WHERE uid=?').get(uid)
-    if (old && timingSafeEqual(scryptSync(pass, old.salt, 64), old.hash))
-      throw new Issue('Nova lozinka mora se razlikovati od prethodne.')
-  }
+  if (typeof pass !== 'string' || (!bootstrap && pass.trim().length < 8) || pass.length > 128)
+    throw new Issue('Lozinka mora imati od 8 do 128 znakova.')
   const salt = random()
   await sql(
     'INSERT INTO spl_projects.accounts VALUES(?,?,?,?) ON CONFLICT(uid) DO UPDATE SET salt=excluded.salt,hash=excluded.hash,temporary=excluded.temporary',

@@ -1,4 +1,4 @@
-import { add, days, duration, monday, cutoff, activeLeave } from './calendar.js'
+import { add, days, duration, monday, activeLeave } from './calendar.js'
 import {
   icon,
   esc,
@@ -46,12 +46,14 @@ function shiftRow(db, day, s, showHours) {
   const title = `<span class="shift-name"><strong>${name}</strong>${s ? `<small>${icon('Clock3', 15)} ${time(s)}</small>` : ''}${gatheringText(meetings[0])}</span>`
   const value = showHours
     ? s?.worked == null
-      ? s && day <= db.today
-        ? 'Čeka unos'
-        : '—'
+      ? s?.planned != null
+        ? 'Plan · ' + hours(s.planned)
+        : s && day <= db.today
+          ? 'Čeka unos'
+          : '—'
       : hours(s.worked)
     : s
-      ? hours(duration(s))
+      ? hours(s.planned ?? duration(s))
       : ''
   const end = `<span class="amount">${value}</span>${s ? icon('ChevronRight', 18) : '<span class="space"></span>'}`
   const cls = 'shift' + (today ? ' today' : '') + (!s ? ' off' : '')
@@ -190,8 +192,8 @@ export function details(db, day) {
   const loc = site(db, s.site)
   return `<h3>${esc(loc.name)}</h3>${s.guest ? '<span class="tag">Voditelj u ispomoći</span>' : ''}<p class="muted">${esc(loc.address)}</p>
     ${gatheringText(gathering(db, s.day, s.site))}
-    ${detail('Datum', weekday(day) + ', ' + fmt(day))}${detail('Radno vrijeme', time(s))}${detail('Planirano', hours(duration(s)))}
+    ${detail('Datum', weekday(day) + ', ' + fmt(day))}${detail('Radno vrijeme', time(s))}${detail('Planirano', hours(s.planned ?? duration(s)))}
     ${detail('Evidentirano', s.worked === null ? 'Nije upisano' : hours(s.worked))}
     ${loc.note ? '<h4>Opće upute za dolazak</h4><p class="note">' + esc(loc.note) + '</p>' : ''}<h4>Voditelj gradilišta</h4>${contact(person(db, loc.lead))}
-    <div class="actions">${s.guest && !loc.closed && db.lead && day <= db.today && day >= cutoff(db.today) ? btn('ownGuestHours', 'Upiši svoje sate', 'btn primary', day) : ''}${map(loc)}</div>`
+    <div class="actions">${s.guest && !loc.closed && db.lead ? btn('ownGuestHours', 'Upiši svoje sate', 'btn primary', day) : ''}${btn('openDiary', icon('NotebookPen', 16) + ' Dnevnik', 'btn subtle', day)}${map(loc)}</div>`
 }

@@ -31,7 +31,7 @@ export const hours = (mins) =>
     : (mins < 60 && mins > 0 ? '' : Math.floor(mins / 60) + ' h') +
       (mins % 60 ? ' ' + (mins % 60) + ' min' : '')
 export const total = (list, plan = false) =>
-  list.reduce((sum, s) => sum + (plan ? duration(s) : s.worked || 0), 0)
+  list.reduce((sum, s) => sum + (plan ? (s.planned ?? duration(s)) : s.worked || 0), 0)
 export const time = (s) => s.start + ' – ' + s.end
 export const find = (list, id) => list.find((x) => x.id === id)
 export const person = (db, id) => find(db.people, id) || find(db.former || [], id)

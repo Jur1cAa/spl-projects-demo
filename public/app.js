@@ -7,7 +7,8 @@ import { monday, add, date } from './calendar.js'
 import { $, esc, icon, btn, ib, avatar, contact, empty, find, roleName, site, person } from './ui.js'
 import { schedule, hourPage, details } from './schedule.js'
 import { vehicles, personnel, editor, confirmDisable } from './management.js'
-import { workSites, analytics, siteEditor } from './sites.js'
+import { diaryPage, diaryEditor, diaryRow, removeEditor } from './diary.js'
+import { workSites, analytics, siteEditor, currentSite } from './sites.js'
 import { requests, requestEditor, materialRow } from './requests.js'
 import { entry, logo, profile, passwordDialog, notices, registerPush } from './account.js'
 
@@ -88,6 +89,7 @@ function render() {
   const pages = {
     finance: ['Financije', 'FileText', () => '<div id="fin"></div>'],
     schedule: ['Raspored', 'CalendarDays', schedule],
+    diary: ['Dnevnik', 'NotebookPen', diaryPage],
     hours: ['Moji sati', 'Clock3', hourPage],
     sites: ['Gradilišta', 'HardHat', workSites],
     vehicles: [db.director ? 'Vozila' : 'Vozilo', 'Truck', vehicles],
@@ -99,9 +101,13 @@ function render() {
     ? ['sites', 'vehicles', 'requests', 'staff', 'stats']
     : db.lead
       ? ['schedule', 'hours', 'sites', 'vehicles', 'requests']
-      : ['schedule', 'hours', 'requests']
+      : ['schedule', 'hours', 'diary', 'requests']
   if (db.financeAccess) items.push('finance')
-  if (!items.includes(ui.page) && !(db.me.role === 'director' && ['hours', 'schedule'].includes(ui.page)))
+  if (
+    ui.page !== 'diary' &&
+    !items.includes(ui.page) &&
+    !(db.me.role === 'director' && ['hours', 'schedule'].includes(ui.page))
+  )
     ui.page = items[0]
   const nav = items
     .map((id) => btn('nav', icon(pages[id][1], 20) + pages[id][0], ui.page === id ? 'active' : '', id))
@@ -221,7 +227,7 @@ async function save(data, form = null, jump = null) {
   const a = data.action
   try {
     if (a === 'vtr' && data.state === 'done') data.worked = vtrMinutes(data.actual)
-    if (['assignDay', 'priorHours', 'shift', 'assignedHours', 'guestHours'].includes(a))
+    if (['assignDay', 'guest', 'priorHours', 'shift', 'assignedHours', 'guestHours'].includes(a))
       data.worked = workedMinutes(data.actual)
     if (a === 'password' && data.password !== data.repeat) throw new Error('Lozinke se ne podudaraju.')
     if (a === 'testPush') {
@@ -283,6 +289,12 @@ async function save(data, form = null, jump = null) {
           assignLeave: 'Odsutnost je upisana u raspored.',
           report: 'Kvar je prijavljen.',
           retire: 'Zaposlenik je uklonjen. Odrađeni sati su sačuvani.',
+          diary: 'Dnevni zapis je spremljen.',
+          removeDiary: 'Zapis dnevnika je obrisan.',
+          removeRequest: 'Zapis je obrisan.',
+          removeNote: 'Bilješka je obrisana.',
+          removeVtr: 'VTR je obrisan.',
+          removeFault: 'Prijava je obrisana.',
           note: 'Bilješka je poslana.',
           removeShift: 'Zaposlenik je uklonjen iz rasporeda.',
           workday: 'Radno vrijeme je spremljeno za cijelu ekipu.',
@@ -355,6 +367,27 @@ document.addEventListener('click', (e) => {
       button.textContent = open ? 'Sažmi sve' : 'Proširi sve'
       return
     }
+    case 'diaryDate':
+      ui.day = val
+      break
+    case 'openDiary':
+      ui.page = 'diary'
+      ui.day = val
+      modal.close()
+      window.scrollTo(0, 0)
+      break
+    case 'diary':
+      return openDialog(...diaryEditor(db, ui, val, ui.page === 'sites' ? currentSite(db, ui) : null))
+    case 'addDiaryRow': {
+      const items = $('#diaryRows')
+      if (items.children.length >= 50) return toast('Možeš dodati do 50 stavki.')
+      items.insertAdjacentHTML('beforeend', diaryRow(val))
+      items.lastElementChild.querySelector('[name=item]').focus()
+      return
+    }
+    case 'dropDiaryRow':
+      button.closest('.diary-row').remove()
+      return
     case 'nav':
       if (val === 'hours' && button.classList.contains('more')) {
         const focus = ui.week === monday(db.today) ? db.today : add(ui.week, 3)
@@ -464,7 +497,11 @@ document.addEventListener('click', (e) => {
       $('.search input').focus()
       return
     default: {
-      const form = siteEditor(db, ui, act, val) || requestEditor(db, ui, act, val) || editor(db, ui, act, val)
+      const form =
+        removeEditor(db, act, val) ||
+        siteEditor(db, ui, act, val) ||
+        requestEditor(db, ui, act, val) ||
+        editor(db, ui, act, val)
       if (form) openDialog(...form)
       return
     }
@@ -595,6 +632,15 @@ document.addEventListener('submit', (e) => {
   if (data.action === 'site') {
     data.team = fields.getAll('team')
     data.others = fields.getAll('others')
+  }
+  if (data.action === 'diary') {
+    if (data.site === 'offsite') data.site = ''
+    const types = fields.getAll('rowType'),
+      amounts = fields.getAll('amount'),
+      units = fields.getAll('unit')
+    data.rows = fields
+      .getAll('item')
+      .map((name, i) => ({ name, type: types[i], amount: amounts[i], unit: units[i] }))
   }
   if (['order', 'vtr'].includes(data.action))
     data.rows = fields

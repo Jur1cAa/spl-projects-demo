@@ -65,7 +65,8 @@ const attachment = (f, key, id) =>
     f.attachments
       .filter((a) => a.key === key && a.target === id)
       .map(
-        (a) => `<a class="fin-file" href="/fin/file/${a.id}" download>${icon('Paperclip')}${e(a.name)}</a>`,
+        (a) =>
+          `<a class="fin-file" href="/fin/file/${a.id}" download>${icon('Paperclip')}${e(a.name)}</a>${editable(f) ? b('removeAttachment', 'Obriši prilog', a.id, 'danger', 'Trash2') : ''}`,
       )
       .join('') + (editable(f) ? b('upload', 'Dodaj prilog', key + '|' + id, 'subtle', 'Upload') : ''),
   )
@@ -233,14 +234,17 @@ export function showDoc(f, id) {
       buttons.push(
         b('editDoc', 'Uredi', id, 'subtle', 'Pencil'),
         admin ? b('confirmIssue', 'Zaključi ponudu', id, 'primary', 'ShieldCheck') : '',
-        b('discard', 'Ukloni ponudu', id, 'flink'),
       )
     else {
       if (admin && d.state !== 'converted')
         buttons.push(b('accept', 'Prihvati', id), b('decline', 'Odbij', id))
       buttons.push(b('mail', 'Pripremi e-poštu', id))
     }
-    buttons.push(b('copy', 'Kopiraj', id), b('archiveOne', d.archived ? 'Vrati iz arhive' : 'Arhiviraj', id))
+    buttons.push(
+      b('copy', 'Kopiraj', id),
+      b('archiveOne', d.archived ? 'Vrati iz arhive' : 'Arhiviraj', id),
+      b('removeOffers', 'Obriši ponudu', id, 'danger', 'Trash2'),
+    )
   }
   return [
     title(d),
@@ -260,6 +264,47 @@ export function modalContent(f, u, act, id) {
   const write = editable(f),
     director = boss(f)
   switch (act) {
+    case 'removeOffers': {
+      const ids = id ? [id] : u.checked
+      const docs = ids.map((key) => find(f.docs, key))
+      const list = docs
+        .map((d) => info(d.number || 'Ponuda', d.partner.name + ' · ' + euros(d.totals.gross)))
+        .join('')
+      return [
+        id ? 'Obrisati ponudu?' : 'Obrisati označene ponude?',
+        form(
+          act,
+          hid('ids', JSON.stringify(ids)) +
+            list +
+            label(
+              'Uklanjaju se i pripremljene poruke te prilozi. Dodijeljeni brojevi ostaju zauzeti, a brisanje se bilježi.',
+            ),
+          '',
+          id ? 'Obriši ponudu' : 'Obriši ponude',
+        ),
+      ]
+    }
+    case 'removeAttachment':
+    case 'removePartner':
+    case 'removeItem':
+    case 'removeMail': {
+      const meta = {
+        removeAttachment: ['prilog', find(f.attachments, id)?.name],
+        removePartner: ['partnera', p.name],
+        removeItem: ['stavku cjenika', item.name],
+        removeMail: ['poruku', find(f.messages, id)?.subject],
+      }[act]
+      return [
+        'Obrisati ' + meta[0] + '?',
+        form(
+          act,
+          info('Odabrano', meta[1]) +
+            label('Postojeći dokumenti zadržavaju svoje podatke. Brisanje se bilježi.'),
+          id,
+          'Obriši',
+        ),
+      ]
+    }
     case 'partner':
       return [
         id ? 'Uredi partnera' : 'Novi partner',
@@ -290,7 +335,13 @@ export function modalContent(f, u, act, id) {
             ),
           ) +
           info('Obveze', euros(sum(related.filter(incoming), (x) => ledger(f, x).left))) +
-          (write ? actions(b('partner', 'Uredi', id), b('partyOffer', 'Nova ponuda', id, 'primary')) : '') +
+          (write
+            ? actions(
+                b('partner', 'Uredi', id),
+                b('partyOffer', 'Nova ponuda', id, 'primary'),
+                b('removePartner', 'Obriši partnera', id, 'danger', 'Trash2'),
+              )
+            : '') +
           fold(
             'Dokumenti i troškovi',
             records
@@ -325,7 +376,8 @@ export function modalContent(f, u, act, id) {
         form(
           'item',
           `<fieldset ${write ? '' : 'disabled'}>${grid(inp('Šifra', 'code', item.code) + sel('Vrsta', 'type', ['Materijal', 'Usluga'], item.type) + inp('Naziv', 'name', item.name) + i('Jedinica', 'unit', item.unit || 'kom', 'text', 'list="finUnits" required') + dec('Nabavna cijena €', 'buy', item.buy || '0') + dec('Prodajna cijena €', 'price', item.price) + vat(item.tax || c.regime) + K(item.kpd) + area('Opis', 'description', item.description))}</fieldset>` +
-            kpdNotice,
+            kpdNotice +
+            (id && write ? b('removeItem', 'Obriši stavku', id, 'danger', 'Trash2') : ''),
           id,
         ),
       ]
@@ -341,7 +393,7 @@ export function modalContent(f, u, act, id) {
           info('PDV', euros(bill.vat)) +
           dueFor(f, bill) +
           attachment(f, 'cost', id) +
-          (bill.order ? b('orderView', 'Izvorna narudžba', bill.order) : ''),
+          (bill.order && find(f.orders, bill.order) ? b('orderView', 'Izvorna narudžba', bill.order) : ''),
       ]
     case 'orderView':
       return [
@@ -354,7 +406,7 @@ export function modalContent(f, u, act, id) {
           order.rows
             .map((x) =>
               info(
-                x.name + (x.article ? ' · ' + find(f.catalog, x.article).code : ''),
+                x.name + (find(f.catalog, x.article) ? ' · ' + find(f.catalog, x.article).code : ''),
                 x.amount + ' ' + x.unit,
               ),
             )
@@ -393,6 +445,7 @@ export function modalContent(f, u, act, id) {
           label('Nije poslano. EML je lokalna poruka bez privitka.') +
           actions(
             b('open', 'Dokument', m.doc),
+            write ? b('removeMail', 'Obriši poruku', id, 'danger', 'Trash2') : '',
             m.approved
               ? b('export', 'Preuzmi EML', id + '|eml')
               : director

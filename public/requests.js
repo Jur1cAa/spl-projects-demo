@@ -21,7 +21,7 @@ import {
 
 const labels = { leave: 'Odsutnosti', gear: 'Oprema', material: 'Materijal' }
 const options = (list) => list.map((x) => [x, x])
-export function requestCard(db, r) {
+export function requestCard(db, r, showActions = true) {
   const title = r.group === 'material' ? site(db, r.site).name : r.kind
   const body =
     r.group === 'material'
@@ -44,7 +44,11 @@ export function requestCard(db, r) {
           r.id,
         )
       : ''
-  return `<article class="request"><div class="between"><strong>${esc(title)}</strong><span class="tag ${pending ? 'warn' : ''}">${r.status}</span></div><small>${esc(author(db, r.author).name)} · ${fmt(r.day)}${r.assignedBy ? ' · Upisala uprava' : ''}</small>${body}${controls}</article>`
+  const remove =
+    showActions && (db.director || (r.author === db.me.id && !r.assignedBy))
+      ? btn('removeRequest', icon('Trash2', 16) + ' Obriši', 'btn danger', r.id)
+      : ''
+  return `<article class="request"><div class="between"><strong>${esc(title)}</strong><span class="tag ${pending ? 'warn' : ''}">${r.status}</span></div><small>${esc(author(db, r.author).name)} · ${fmt(r.day)}${r.assignedBy ? ' · Upisala uprava' : ''}</small>${body}${showActions && (remove || controls) ? '<div class="request-controls">' + controls + remove + '</div>' : ''}</article>`
 }
 export function requests(db, ui) {
   const admin = db.me.role === 'admin'
@@ -128,12 +132,7 @@ export function requestEditor(db, ui, action, id) {
       r.status === 'Na čekanju' ? ['Odobreno', 'Odbijeno'] : activeLeave(r) ? ['Poništeno'] : ['Isporučeno']
     return [
       activeLeave(r) ? 'Poništi odsutnost' : 'Odluka o zahtjevu',
-      form(
-        action,
-        requestCard({ ...db, director: false }, r) + select('Status', 'status', options(statuses)),
-        'Potvrdi',
-        id,
-      ),
+      form(action, requestCard(db, r, false) + select('Status', 'status', options(statuses)), 'Potvrdi', id),
     ]
   }
 }

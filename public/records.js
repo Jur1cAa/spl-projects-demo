@@ -222,8 +222,9 @@ export function recordDetails(f, id) {
           : '',
         d.kind === 'record'
           ? (editable(f) ? b('record', 'Uredi zapis', id, 'subtle', 'Pencil') : '') +
-              (boss(f) && !payments.length ? b('removeRecord', 'Ukloni', id, 'flink') : '')
-          : b(incoming(d) ? 'costView' : 'open', 'Izvorni dokument', d.id),
+              (editable(f) ? b('removeRecord', 'Obriši zapis', id, 'danger', 'Trash2') : '')
+          : b(incoming(d) ? 'costView' : 'open', 'Izvorni dokument', d.id) +
+              (boss(f) ? b('removeRecord', 'Obriši iz evidencije', id, 'danger', 'Trash2') : ''),
       ) +
       (payments.length
         ? fold(
@@ -231,7 +232,7 @@ export function recordDetails(f, id) {
             payments
               .map(
                 (p) =>
-                  `<div class="rpmt">${info(dateLabel(p.date), euros(p.amount))}${boss(f) ? b('cancelPayment', 'Poništi', p.id, 'flink') : ''}</div>`,
+                  `<div class="rpmt">${info(dateLabel(p.date), euros(p.amount))}${(d.kind === 'record' ? editable(f) : boss(f)) ? b('cancelPayment', 'Poništi', p.id, 'flink') : ''}</div>`,
               )
               .join(''),
             true,
@@ -261,14 +262,22 @@ export function confirmRemove(f, action, id) {
     p = find(f.payments, id),
     r = register(f).find((x) => x.d.id === (payment ? p.target : id))
   return [
-    payment ? 'Poništiti plaćanje?' : 'Ukloniti zapis?',
+    payment ? 'Poništiti plaćanje?' : 'Obrisati zapis?',
     form(
       action,
       info('Partner', r.name) +
         info('Iznos', euros(payment ? p.amount : r.total)) +
-        '<p>Promjena će ostati zabilježena u dnevniku.</p>',
+        (!payment && r.payments.length
+          ? '<label class="fcheck"><input type="checkbox" name="withPayments" value="yes" required>Poništi i povezana plaćanja (' +
+            r.payments.length +
+            ').</label>'
+          : '') +
+        (!payment && r.d.kind !== 'record'
+          ? '<p>Uklonit će se i povezani ispravci te prilozi. Izvornik izdanog dokumenta ostaje zaštićen.</p>'
+          : '') +
+        '<p>Promjena će ostati zabilježena u dnevniku. Vanjski računi i bankovne transakcije ostaju nepromijenjeni.</p>',
       id,
-      payment ? 'Poništi plaćanje' : 'Ukloni zapis',
+      payment ? 'Poništi plaćanje' : 'Obriši zapis',
     ),
   ]
 }

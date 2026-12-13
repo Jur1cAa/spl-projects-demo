@@ -6,14 +6,14 @@ const newPass = () =>
     'password',
     '',
     'password',
-    'minlength="10" maxlength="128" required autocomplete="new-password" placeholder="Najmanje 10 znakova"',
+    'minlength="8" maxlength="128" required autocomplete="new-password" placeholder="Najmanje 8 znakova"',
   ) +
   input(
     'Ponovi novu lozinku',
     'repeat',
     '',
     'password',
-    'minlength="10" maxlength="128" required autocomplete="new-password"',
+    'minlength="8" maxlength="128" required autocomplete="new-password"',
   )
 export const logo = '<img src="/spl.png" width="100" height="52" alt="SPL Projects">'
 export function entry(first, install = '') {
@@ -29,7 +29,7 @@ export function entry(first, install = '') {
       `<div class="passfield">${input('Lozinka', 'password', '', 'password', 'required autocomplete="current-password" maxlength="128"')}${btn('reveal', icon('Eye', 20), 'reveal', '', 'Prikaži lozinku')}</div>`
   return `<main class="entry"><div class="loginbox">${logo}
  <h1>${first ? 'Postavi novu lozinku' : 'Portal zaposlenika'}</h1>
- <p class="muted">${first ? 'Privremenu lozinku promijeni prije nastavka.' : 'Prijavi se svojim nadimkom i lozinkom.'}</p>
+ <p class="muted">${first ? 'Potvrdi postojeću lozinku ili odaberi novu.' : 'Prijavi se svojim nadimkom i lozinkom.'}</p>
  <form data-action="${first ? 'password' : 'login'}">${fields}<p class="error" role="alert"></p><button class="btn primary" type="submit">${first ? 'Spremi i nastavi' : 'Prijavi se'}</button></form>
  ${first ? btn('logout', 'Odjava', 'btn') : '<small>Nadimak i početnu lozinku dobivaš od direktora ili administratora.</small>'}
  ${first ? '' : install}</div><div class="construction" aria-hidden="true"></div></main>`
@@ -50,7 +50,7 @@ export function profile(db, install = '') {
   return `<div class="person">${avatar(db.me)}<div class="flex"><strong>${esc(db.me.name)}</strong><small>${roleName(db.me)}</small></div></div>
  ${!db.acting && db.me.id !== 'admin' ? `<div class="nick-self"><small>Nadimak za prijavu</small><strong>${esc(db.nickname || 'Zatraži nadimak od uprave')}</strong></div>` : ''}
  <div class="actions">${db.acting ? btn('preview', 'Povratak na administratora', 'btn primary', 'admin') : btn('passwordDialog', icon('KeyRound', 16) + ' Lozinka', 'btn subtle')}${btn('logout', icon('LogOut', 16) + ' Odjava', 'btn subtle')}</div>
- ${db.me.role === 'director' ? `<div class="actions">${btn('nav', 'Moj raspored', 'btn subtle', 'schedule')}${btn('nav', 'Moji sati', 'btn subtle', 'hours')}</div>` : ''}<div class="actions">${install}${db.download ? btn('downloadPanel', icon('Download', 16) + ' Preuzmi aplikaciju u ZIP-u', 'btn outline') : ''}</div>${list}`
+ ${db.director || db.lead ? btn('nav', icon('NotebookPen', 16) + ' Dnevnik', 'btn subtle', 'diary') : ''}${db.me.role === 'director' ? `<div class="actions">${btn('nav', 'Moj raspored', 'btn subtle', 'schedule')}${btn('nav', 'Moji sati', 'btn subtle', 'hours')}</div>` : ''}<div class="actions">${install}${db.download ? btn('downloadPanel', icon('Download', 16) + ' Preuzmi aplikaciju u ZIP-u', 'btn outline') : ''}</div>${list}`
 }
 export function notices(db) {
   const enabled =

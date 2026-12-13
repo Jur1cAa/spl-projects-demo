@@ -1,6 +1,6 @@
 import { nameKey, bills, incoming } from './public/register.js'
 import { randomUUID as uid, createHash } from 'node:crypto'
-import { add, activeLeave } from './public/calendar.js'
+import { add, activeLeave, today } from './public/calendar.js'
 import { kpdFor } from './public/kpd.js'
 import {
   kinds,
@@ -218,10 +218,13 @@ export function supply(f, db) {
       }
     })
 }
-function siteData(db) {
+function siteData(db, now = today()) {
   const leave = db.requests.filter(activeLeave)
   const entries = [...db.shifts, ...(db.pastWork || [])].filter(
-    (r) => r.worked > 0 && !leave.some((l) => l.author === r.person && l.from <= r.day && l.to >= r.day),
+    (r) =>
+      r.day <= now &&
+      r.worked > 0 &&
+      !leave.some((l) => l.author === r.person && l.from <= r.day && l.to >= r.day),
   )
   return db.sites.map((s) => ({
     id: s.id,
@@ -283,7 +286,7 @@ export function sources(f, db, site, except = '') {
       r.rows.forEach((v, i) => {
         const item = f.catalog.find((x) => x.id === v.article)
         push(
-          'material:' + r.id + ':' + i,
+          'material:' + r.id + ':' + (v.sourcePosition ?? i),
           v.name,
           asText(units(v.amount, 3), 3),
           v.unit,
@@ -424,10 +427,12 @@ function issue(f, db, d, now, actor) {
 export function financeView(f, db, user, now) {
   const rights = access(db, f, user)
   if (!rights) throw new Issue('Financije nisu dostupne.', 403)
-  const sites = siteData(db).map(({ entries, ...s }) => s)
+  const sites = siteData(db, now).map(({ entries, ...s }) => s)
   const rules = f.rules.map((r) => ({ ...r, next: nextDate(r, r.count) }))
   return {
     ...f,
+    entries: (f.entries || []).filter((r) => !r.removed),
+    cancelledPayments: [],
     rights,
     sites,
     orders: supply(f, db),
@@ -443,6 +448,25 @@ export function financeView(f, db, user, now) {
           ]
         : [],
   }
+}
+
+// Brisanje iz evidencije ne oslobađa broj i ne dira zaštićeni izvornik u fin_issued.
+function removeDocuments(f, docs) {
+  const ids = new Set(docs.map((x) => x.id))
+  for (const d of docs) {
+    if (!d.series || !d.seq) continue
+    const high = (f.lastNumbers ??= {})
+    high[d.series] = Math.max(high[d.series] || 0, d.seq)
+  }
+  f.docs = f.docs.filter((x) => !ids.has(x.id))
+  f.messages = f.messages.filter((x) => !ids.has(x.doc))
+  f.attachments = f.attachments.filter((x) => !ids.has(x.target))
+  f.rules = f.rules.filter((x) => !ids.has(x.doc))
+}
+function cancelPayments(f, payments, now, user) {
+  const ids = new Set(payments.map((p) => p.id))
+  ;(f.cancelledPayments ??= []).push(...payments.map((p) => ({ ...p, cancelled: now, by: user })))
+  f.payments = f.payments.filter((p) => !ids.has(p.id))
 }
 
 export function transact(f, db, user, r, now, file = null) {
@@ -547,9 +571,55 @@ export function transact(f, db, user, r, now, file = null) {
       result = d
       break
     }
+    case 'removeOffers': {
+      const ids = r.ids
+      must(
+        Array.isArray(ids) && ids.length && ids.length <= 500 && new Set(ids).size === ids.length,
+        'Provjeri odabrane ponude.',
+      )
+      const docs = ids.map((key) => find(f.docs, key))
+      must(
+        docs.every((d) => d.kind === 'offer' && !d.discarded),
+        'Odaberi samo dostupne ponude.',
+      )
+      removeDocuments(f, docs)
+      result = {
+        id: ids.join(','),
+        number: docs
+          .map((d) => d.number)
+          .filter(Boolean)
+          .join(', '),
+        docs,
+      }
+      break
+    }
+    case 'removePartner': {
+      result = find(f.partners, id)
+      f.partners = f.partners.filter((p) => p.id !== id)
+      for (const order of f.orders) if (order.supplier === id) order.supplier = ''
+      break
+    }
+    case 'removeItem': {
+      result = find(f.catalog, id)
+      f.catalog = f.catalog.filter((p) => p.id !== id)
+      for (const order of f.orders) order.items = order.items.map((x) => (x === id ? '' : x))
+      break
+    }
+    case 'removeMail': {
+      result = find(f.messages, id)
+      f.messages = f.messages.filter((p) => p.id !== id)
+      break
+    }
+    case 'removeAttachment': {
+      result = find(f.attachments, id)
+      must(result.target !== 'logo', 'Logotip promijeni kroz Postavke.')
+      f.attachments = f.attachments.filter((p) => p.id !== id)
+      break
+    }
     case 'discard': {
       const d = doc()
       must(!d.number && !d.discarded, 'Zaključeni dokument ostaje sačuvan.')
+      f.attachments = f.attachments.filter((a) => a.target !== id)
       d.discarded = true
       d.archived = true
       result = d
@@ -756,22 +826,29 @@ export function transact(f, db, user, r, now, file = null) {
       break
     }
     case 'removeRecord': {
-      director()
-      const record = find(f.entries || [], id)
-      must(!record.removed && !f.payments.some((p) => p.target === id), 'Prvo poništi uplate na ovom zapisu.')
-      record.removed = now
-      result = record
+      const record = find(bills(f), id)
+      const payments = f.payments.filter((p) => p.target === id)
+      must(!payments.length || r.withPayments === 'yes', 'Potvrdi poništavanje svih povezanih uplata.')
+      if (record.kind !== 'record') director()
+      cancelPayments(f, payments, now, user)
+      if (record.kind === 'record') {
+        record.removed = now
+        record.removedBy = user
+      } else if (ordinary(record)) {
+        const corrections = f.docs.filter((x) => x.ref === id && negative(x))
+        removeDocuments(f, [record, ...corrections])
+      } else {
+        f.costs = f.costs.filter((x) => x.id !== id)
+        f.attachments = f.attachments.filter((a) => a.target !== id)
+      }
+      result = { ...record, payments }
       break
     }
     case 'cancelPayment': {
-      director()
       const p = find(f.payments, id)
-      must(
-        bills(f).some((d) => d.id === p.target),
-        'Račun više nije dostupan.',
-      )
-      ;(f.cancelledPayments ??= []).push({ ...p, cancelled: now, by: user })
-      f.payments = f.payments.filter((x) => x.id !== id)
+      const target = find(bills(f), p.target)
+      if (target.kind !== 'record') director()
+      cancelPayments(f, [p], now, user)
       result = p
       break
     }

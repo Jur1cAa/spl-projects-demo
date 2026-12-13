@@ -1,4 +1,4 @@
-import { cutoff, workday, activeLeave } from './calendar.js'
+import { workday, activeLeave } from './calendar.js'
 import {
   icon,
   esc,
@@ -31,7 +31,7 @@ export function dayAgenda(db, ui, s) {
   const team = db.shifts.filter((r) => r.site === s.id && r.day === date)
   const prior = (db.pastWork || []).filter((r) => r.site === s.id && r.day === date)
   const present = team.filter((r) => !r.absence).length
-  const canEdit = !s.closed && (db.director || date >= cutoff(db.today))
+  const canEdit = !s.closed
   const plan = workday(db, s.id, date)
   const meeting = plan.meeting
   const controls = `<div class="daypicker">${ib('day', 'ChevronLeft', 'Prethodni dan', '-1')}<input aria-label="Datum rada" type="date" value="${date}" data-model="day" min="1900-01-01" max="2099-12-31">${ib('day', 'ChevronRight', 'Sljedeći dan', '1')}</div>`
@@ -50,7 +50,9 @@ export function dayAgenda(db, ui, s) {
         : r.worked !== null
           ? hours(r.worked)
           : date > db.today
-            ? 'Planirano'
+            ? r.planned == null
+              ? 'Planirano'
+              : 'Plan · ' + hours(r.planned)
             : 'Čeka unos'
       const role = r.guest
         ? 'Voditelj u ispomoći'
@@ -61,7 +63,7 @@ export function dayAgenda(db, ui, s) {
             : p.job
       const body = `${avatar(p)}<div class="flex"><strong>${esc(p.name)}${p.id === db.me.id ? ' (ja)' : ''}</strong><small>${esc(role)}</small></div><span class="muted">${amount}</span>`
       if (r.hoursOnly && r.absence) return `<div class="person">${body}</div>`
-      if (r.hoursOnly && canEdit && date <= db.today)
+      if (r.hoursOnly && canEdit)
         return btn('assignedHours', body + icon('Pencil', 17), 'person full', r.person)
       return canEdit && (r.guest || s.allowed.includes(r.person))
         ? btn(r.guest ? 'guestHours' : 'shift', body + icon('Pencil', 17), 'person full', r.person)
@@ -127,21 +129,36 @@ export function dayAgenda(db, ui, s) {
     : ''
   const manage = canEdit
     ? `<div class="daily-actions">${make('shift', 'Dodaj zaposlenika')}${btn('guest', icon('HardHat', 18) + ' Dodaj voditelja', 'btn subtle')}${db.director ? btn('assignLeave', icon('CalendarDays', 18) + ' Upiši odsutnost', 'btn subtle day-leave') : ''}</div>`
-    : s.closed
-      ? ''
-      : '<p class="note">Za ispravke starije od mjesec dana obrati se direktoru.</p>'
-  return `<div class="between calendar-line"><div><strong>${weekday(date)}</strong><small>Ekipa · ${present} &nbsp;·&nbsp; Ukupno ${hours(total(team) + total(prior))}</small></div>${controls}</div>
+    : ''
+  return `<div class="between calendar-line"><div><strong>${weekday(date)}</strong><small>Ekipa · ${present} &nbsp;·&nbsp; ${
+    date > db.today
+      ? 'Planirano ' +
+        hours(
+          total(
+            team.filter((r) => !r.absence),
+            true,
+          ),
+        )
+      : 'Ukupno ' + hours(total(team) + total(prior))
+  }</small></div>${controls}</div>
   ${controlsForDay}${rows + unassigned || empty('Za ovaj dan još nitko nije u rasporedu.')}${pending}${recorded}${manage}`
 }
 
-const actualInput = (record) =>
-  input(
-    'Odrađeni sati (npr. 7,5)',
-    'actual',
-    record?.worked == null ? '' : (record.worked / 60).toLocaleString('hr-HR', { maximumFractionDigits: 2 }),
-    'text',
-    'inputmode="decimal" placeholder="npr. 7,5"',
+const actualInput = (record, future = false) => {
+  const value = record?.planned ?? record?.worked
+  return (
+    input(
+      future ? 'Planirani sati (npr. 7,5)' : 'Odrađeni sati (npr. 7,5)',
+      'actual',
+      value == null ? '' : (value / 60).toLocaleString('hr-HR', { maximumFractionDigits: 2 }),
+      'text',
+      'inputmode="decimal" placeholder="npr. 7,5"',
+    ) +
+    (future
+      ? '<small>Upisani sati ulaze u evidenciju na datum rada. Ostavi prazno ako ih želiš unijeti kasnije.</small>'
+      : '')
   )
+}
 const leaveBtn = (id) => btn('assignLeave', icon('CalendarDays', 17) + ' Upiši odsutnost', 'btn subtle', id)
 const removeBtn = (id) => btn('confirmRemove', icon('Trash2', 16) + ' Ukloni iz rasporeda', 'btn danger', id)
 const replyMessage = (db, invite) => {
@@ -218,8 +235,11 @@ export function dayEditor(db, ui, s, action, id) {
       hidden('site', record.site) +
       `<h3>${esc(person(db, record.person).name)}</h3><p class="muted">${fmt(date)} · ${time(record)}</p>`
     const remove = self ? '' : (db.director ? leaveBtn(record.person) : '') + removeBtn(record.person)
-    if (date > db.today || record.absence) return ['Voditelj u ispomoći', fields + remove]
-    return ['Sati voditelja u ispomoći', form('guestHours', fields + actualInput(record) + remove)]
+    if (record.absence) return ['Voditelj u ispomoći', fields + remove]
+    return [
+      'Sati voditelja u ispomoći',
+      form('guestHours', fields + actualInput(record, date > db.today) + remove),
+    ]
   }
   if (!s) return
   const date = ui.day
@@ -242,7 +262,8 @@ export function dayEditor(db, ui, s, action, id) {
           (guest
             ? db.leads.includes(p.id) && p.id !== s.lead && p.id !== db.me.id
             : db.schedulable.includes(p.id) &&
-              (!db.leads.includes(p.id) || p.id === s.lead || p.id === db.me.id)),
+              (!db.directors?.includes(p.id) || s.allowed.includes(p.id)) &&
+              (!db.leads.includes(p.id) || p.id === s.lead || p.id === db.me.id || s.others?.includes(p.id))),
       )
       .sort(
         (a, b) =>
@@ -258,7 +279,10 @@ export function dayEditor(db, ui, s, action, id) {
       ]
     const options = [
       ['', 'Odaberi osobu'],
-      ...candidates.map((p) => [p.id, p.name + (busy.has(p.id) ? ' · premjesti' : '')]),
+      ...candidates.map((p) => [
+        p.id,
+        p.name + (db.directors?.includes(p.id) ? ' · Direktor' : '') + (busy.has(p.id) ? ' · premjesti' : ''),
+      ]),
     ]
     return [
       title,
@@ -267,7 +291,7 @@ export function dayEditor(db, ui, s, action, id) {
         texts +
           select(guest ? 'Voditelj u ispomoći' : 'Zaposlenik', 'person', options) +
           '<p id="moveHint" class="note" hidden></p>' +
-          (!guest && date <= db.today ? actualInput(null) : '') +
+          actualInput(null, date > db.today) +
           '<small>Vrijedi samo za odabrani datum.' +
           (guest && s.lead ? ' Glavni voditelj ostaje ' + esc(person(db, s.lead).name) + '.' : '') +
           '</small>',
@@ -282,7 +306,13 @@ export function dayEditor(db, ui, s, action, id) {
         'Sati prije premještaja',
         form(
           action,
-          hidden('person', id) + head + '<h3>' + esc(person(db, id).name) + '</h3>' + actualInput(r),
+          hidden('person', id) +
+            head +
+            '<h3>' +
+            esc(person(db, id).name) +
+            '</h3>' +
+            actualInput(r) +
+            '<small>Za brisanje prethodnih sati isprazni polje i spremi.</small>',
         ),
       ]
     }
@@ -290,10 +320,14 @@ export function dayEditor(db, ui, s, action, id) {
       const row = db.shifts.find((r) => r.hoursOnly && r.day === date && r.person === id && r.site === s.id)
       if (!row) return ['Odrađeni sati', empty('Zapis više nije dostupan.')]
       return [
-        'Odrađeni sati',
+        date > db.today ? 'Planirani sati' : 'Odrađeni sati',
         form(
           action,
-          hidden('person', id) + `<h3>${esc(person(db, id).name)}</h3>` + texts + actualInput(row),
+          hidden('person', id) +
+            `<h3>${esc(person(db, id).name)}</h3>` +
+            texts +
+            actualInput(row, date > db.today) +
+            (person(db, id)?.former ? '' : removeBtn(id)),
         ),
       ]
     }
@@ -357,7 +391,7 @@ export function dayEditor(db, ui, s, action, id) {
         texts +
         select('Zaposlenik', 'person', options, id) +
         '<p id="swapInfo" class="note" hidden></p>' +
-        (date <= db.today ? actualInput(current) : '') +
+        actualInput(current, date > db.today) +
         (current && db.director ? leaveBtn(id) : '') +
         (current ? removeBtn(id) : '')
       return [current ? 'Uredi dnevni zapis' : 'Dodaj zaposlenika', form(action, fields)]

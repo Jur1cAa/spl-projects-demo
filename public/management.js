@@ -19,6 +19,7 @@ import {
   choices,
   panel,
   roles,
+  hidden,
 } from './ui.js'
 const edit = (action, id) => btn(action, icon('Pencil', 16) + ' Uredi', 'btn subtle', id)
 const create = (action, label, id) => btn(action, icon('Plus', 17) + ' ' + label, 'btn primary', id)
@@ -53,7 +54,7 @@ export function vehicles(db, ui) {
       (
         f,
       ) => `<article><div class="between"><b>${esc(person(db, f.author).name)}</b><span class="tag ${f.status === 'Riješeno' ? '' : 'warn'}">${f.status}</span></div>
-    <small>${fmt(f.day)}</small><p class="note">${esc(f.description)}</p>${db.director ? btn('status', 'Promijeni status', 'btn subtle', f.id) : ''}</article>`,
+    <small>${fmt(f.day)}</small><p class="note">${esc(f.description)}</p><div class="controls">${btn('status', 'Promijeni status', 'btn subtle', f.id)}${ib('removeFault', 'Trash2', 'Obriši prijavu kvara', f.id)}</div></article>`,
     )
     .join('')
   return (
@@ -66,7 +67,7 @@ export function vehicles(db, ui) {
     ) +
     `
     <div class="columns vehicle">
-    <div class="vehicle-stack"><div class="panel"><div class="vehicle-name"><span class="symbol">${icon('Truck', 31)}</span><div class="flex"><h2>${esc(v.model)}</h2><small>${esc(v.plate)}</small></div>${db.director ? edit('vehicle', v.id) : ''}</div>
+    <div class="vehicle-stack"><div class="panel"><div class="vehicle-name"><span class="symbol">${icon('Truck', 31)}</span><div class="flex"><h2>${esc(v.model)}</h2><small>${esc(v.plate)}</small></div>${edit('vehicle', v.id)}</div>
     <div class="panel-head"><h2>Sljedeći servis</h2></div>${service}</div>${vehicleInfo(db, v)}</div>
     ${panel('Kvarovi', `<div class="inset">${reports || empty('Nema prijavljenih kvarova.')}</div>`, btn('report', icon('TriangleAlert', 17) + ' Prijavi kvar', 'btn primary', v.id))}
     </div>`
@@ -133,12 +134,14 @@ export function editor(db, ui, action, id) {
           'vehicle',
           input('Marka i model', 'model', v.model) +
             `<div class="pair">${input('Registracija', 'plate', v.plate)}${input('Godište', 'year', v.year, 'number')}</div>` +
-            select(
-              'Zaduženje',
-              'driver',
-              v.id && !v.driver ? [['', 'Odaberi zaposlenika'], ...managers(db)] : managers(db),
-              v.driver,
-            ) +
+            (db.director
+              ? select(
+                  'Zaduženje',
+                  'driver',
+                  v.id && !v.driver ? [['', 'Odaberi zaposlenika'], ...managers(db)] : managers(db),
+                  v.driver,
+                )
+              : hidden('driver', v.driver)) +
             input('Registracija vrijedi do', 'registration', v.registration, 'date') +
             input('Kilometraža', 'km', v.km, 'number') +
             input('Sljedeći servis (km)', 'nextKm', v.nextKm, 'number') +
@@ -155,13 +158,13 @@ export function editor(db, ui, action, id) {
         form(
           action,
           `<h3>${esc(p.name)}</h3><p class="muted">${db.loginNames?.[id] ? 'Nadimak za prijavu · <b>' + esc(db.loginNames[id]) + '</b>' : ''}</p>${db.loginNames?.[id] ? '' : nicknameField('')}
-      <p class="note">${db.accounts.includes(p.id) ? 'Nova lozinka odjavljuje sve postojeće sesije. ' : ''}Pri prvoj prijavi zaposlenik mora promijeniti lozinku.</p>` +
+      <p class="note">${db.accounts.includes(p.id) ? 'Nova lozinka odjavljuje sve postojeće sesije. ' : ''}Pri prvoj prijavi zaposlenik može potvrditi istu lozinku ili odabrati novu. Najmanje 8 znakova.</p>` +
             input(
               'Privremena lozinka',
               'password',
               '',
               'password',
-              'required autocomplete="new-password" minlength="10" maxlength="128"',
+              'required autocomplete="new-password" minlength="8" maxlength="128"',
             ),
           'Postavi lozinku',
           id,

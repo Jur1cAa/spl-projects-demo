@@ -132,7 +132,7 @@ export function docList(f, u) {
       'XLSX',
       'DOCX',
       'HTML',
-      ...(editable(f) ? [u.archive ? 'Vrati iz arhive' : 'Arhiviraj'] : []),
+      ...(editable(f) ? [u.archive ? 'Vrati iz arhive' : 'Arhiviraj', 'Obriši ponude'] : []),
     ]),
     b('batch', 'Primijeni'),
   )
@@ -211,7 +211,13 @@ export const history = (f, ids) =>
     .join('') || blank('Nema evidentiranih uplata.')
 const activity = {
   record: 'Unos ili izmjena računa',
-  removeRecord: 'Uklanjanje zapisa',
+  removeMaterial: 'Brisanje materijala',
+  removeRecord: 'Brisanje zapisa',
+  removePartner: 'Brisanje partnera',
+  removeOffers: 'Brisanje ponuda',
+  removeMail: 'Brisanje poruke',
+  removeAttachment: 'Brisanje priloga',
+  removeItem: 'Brisanje stavke cjenika',
   cancelPayment: 'Poništenje plaćanja',
   grant: 'Dodjela ovlasti',
   revoke: 'Opoziv pristupa',

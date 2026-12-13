@@ -8,7 +8,7 @@ export function vehicleInfo(db, v) {
       (a.due || '9999').localeCompare(b.due || '9999') ||
       a.at.localeCompare(b.at),
   )
-  if (!db.director && !entries.length) return ''
+  const editable = db.director || (db.lead && v.driver === db.me.id)
   const rows = entries
     .map((item) => {
       const due = item.due
@@ -31,13 +31,13 @@ export function vehicleInfo(db, v) {
         : ''
       return `<article class="vehicle-entry"><div class="between"><strong>${esc(item.name)}</strong>${tag}</div>${when}
     ${item.note ? `<p>${esc(item.note)}</p>` : ''}
-    ${db.director ? `<div class="controls">${btn('toggleVehicleInfo', icon(item.done ? 'CalendarClock' : 'Check', 16) + (item.done ? ' Ponovno otvori' : ' Označi obavljeno'), 'btn subtle', item.id)}${ib('vehicleInfo', 'Pencil', 'Uredi ' + item.name, item.id)}${ib('removeVehicleInfo', 'Trash2', 'Ukloni ' + item.name, item.id)}</div>` : ''}</article>`
+    ${editable ? `<div class="controls">${btn('toggleVehicleInfo', icon(item.done ? 'CalendarClock' : 'Check', 16) + (item.done ? ' Ponovno otvori' : ' Označi obavljeno'), 'btn subtle', item.id)}${ib('vehicleInfo', 'Pencil', 'Uredi ' + item.name, item.id)}${ib('removeVehicleInfo', 'Trash2', 'Ukloni ' + item.name, item.id)}</div>` : ''}</article>`
     })
     .join('')
   return panel(
     'Rokovi i napomene',
     `<div class="inset">${rows || '<small>Dodaj termin za gume, pregled vatrogasnog aparata ili drugu napomenu.</small>'}</div>`,
-    db.director ? btn('vehicleInfo', icon('Plus', 17) + ' Dodaj', 'btn subtle') : icon('CalendarClock'),
+    editable ? btn('vehicleInfo', icon('Plus', 17) + ' Dodaj', 'btn subtle') : icon('CalendarClock'),
   )
 }
 

@@ -151,7 +151,7 @@ export function mountFinance(root, db, old, toast) {
       u.checked = []
     }
     render()
-    toast('Spremljeno')
+    toast(action.startsWith('remove') ? 'Obrisano' : 'Spremljeno')
     if (['draft', 'offer', 'issue', 'decision'].includes(action)) open(id)
     if (['email', 'approveMail'].includes(action)) detail('mailView', id)
     if (['pay', 'cancelPayment'].includes(action)) show(recordDetails(f, data.target))
@@ -252,6 +252,7 @@ export function mountFinance(root, db, old, toast) {
       case 'batch': {
         if (!u.checked.length) throw Error('Označi dokumente.')
         const op = $('[name=batch]').value
+        if (op === 'Obriši ponude') return detail('removeOffers', '')
         return ['PDF', 'HTML', 'DOCX', 'XLSX'].includes(op)
           ? download(op.toLowerCase(), u.checked)
           : save('archive', { ids: u.checked, archived: !u.archive })
@@ -308,6 +309,7 @@ export function mountFinance(root, db, old, toast) {
     const data = collect(form)
     const { fin: action, returnTo } = form.dataset
     if (returnTo) data.returnTo = returnTo
+    if (action === 'removeOffers') data.ids = JSON.parse(data.ids)
     if (action === 'record') data.confirmDuplicate = data.confirmDuplicate === 'on'
     if (action === 'cancelPayment') data.target = find(f.payments, data.id).target
     if (action === 'upload') {

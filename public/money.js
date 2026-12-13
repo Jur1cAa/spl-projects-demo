@@ -124,7 +124,8 @@ export function numbering(f, d) {
   const series = [key, yr, cfg.office, cfg.device].join('|')
   const n = Math.max(
     key ? 1 : cfg.first,
-    1 + Math.max(0, ...f.docs.filter((x) => x.series === series).map((x) => x.seq)),
+    1 +
+      Math.max(f.lastNumbers?.[series] || 0, ...f.docs.filter((x) => x.series === series).map((x) => x.seq)),
   )
   return {
     series,

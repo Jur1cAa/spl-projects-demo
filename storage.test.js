@@ -94,7 +94,12 @@ test('Promjena lozinke s pogrešnom trenutnom lozinkom ne prekida sesiju', async
   const { req, res } = browser()
   await password(uid, 'Privremena-1448', true)
   await signIn(req, res, uid)
-  await assert.rejects(async () => await password(uid, 'Privremena-1448'), /razlikovati/)
+  await password(uid, 'Privremena-1448')
+  assert.equal(await session(req), undefined)
+  await password(uid, 'Osam1234')
+  await password(uid, 'Osam1234')
+  assert.equal(await authenticate(await loadState(), uid, 'Osam1234'), uid)
+  await assert.rejects(() => password(uid, 'Kratka1'))
   await password(uid, 'Sljedeća-lozinka-1')
   await signIn(req, res, uid)
   await assert.rejects(

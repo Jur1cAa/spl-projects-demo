@@ -22,8 +22,8 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(notice.title || 'SPL Projects', {
       body: notice.body || 'Imaš novu obavijest. Otvori portal za detalje.',
-      icon: '/icon192.png',
-      badge: '/znak.svg',
+      icon: '/icons/icon-192.png',
+      badge: '/icons/badge-96.png',
       lang: 'hr',
     }),
   )

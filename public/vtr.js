@@ -46,7 +46,7 @@ export function vtrPanel(db, ui, s) {
  ${r.state === 'done' ? `<strong class="vtr-time">${icon('Clock3', 16)} ${hours(r.minutes)} · ${fmt(r.completed)}</strong>` : ''}
  ${r.result ? `<p>${esc(r.result)}</p>` : ''}
  ${r.rows.length ? `<div class="vtr-materials"><b>Utrošeni materijal</b>${r.rows.map((x) => `<div class="line"><span>${esc(x.name)}</span><strong>${x.amount.toLocaleString('hr-HR')} ${esc(x.unit)}</strong></div>`).join('')}</div>` : ''}
- <div class="vtr-foot"><small>${esc(author(db, r.updatedBy).name)}</small>${s.closed ? '' : btn('vtr', icon('Pencil', 15) + ' Uredi', 'btn subtle', r.id) + (r.state === 'requested' ? btn('finishVtr', icon('Check', 16) + ' Završi rad', 'btn outline', r.id) : '')}</div></article>`
+ <div class="vtr-foot"><small>${esc(author(db, r.updatedBy).name)}</small>${ib('removeVtr', 'Trash2', 'Obriši VTR', r.id)}${s.closed ? '' : btn('vtr', icon('Pencil', 15) + ' Uredi', 'btn subtle', r.id) + (r.state === 'requested' ? btn('finishVtr', icon('Check', 16) + ' Završi rad', 'btn outline', r.id) : '')}</div></article>`
   return `<div class="vtr-list">
  <div class="vtr-head"><div><h3>Izvantroškovnički radovi</h3><small>Ukupno odrađeno · ${hours(complete.reduce((n, r) => n + r.minutes, 0))}</small></div>${s.closed ? '' : make('vtr', 'Novi VTR')}</div>
  <div class="vtr-tabs">${filters.map(([id, n, count]) => btn('vtrFilter', n + ' · ' + count, 'btn ' + (key === id ? 'active' : ''), id)).join('')}</div>
